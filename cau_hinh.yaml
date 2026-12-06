@@ -1,0 +1,90 @@
+du_an:
+  nhom: "10"
+  thanh_vien:
+    - "24110137"
+    - "24110141"
+    - "24110183"
+  cau_hoi: >-
+    Trong giai đoạn 2020–2024 tại Hà Nội, khi so sánh các ngày gió yếu và gió mạnh trong cùng 
+    tháng–năm theo số liệu WAQI, trung vị nồng độ PM2.5 trung bình ngày tại trạm OpenAQ 7441 chênh 
+    lệch bao nhiêu µg/m³ giữa hai nhóm? Những tháng có chênh lệch PM2.5 lớn thường đi kèm với khác 
+    biệt như thế nào về nhiệt độ, độ ẩm và áp suất khí quyển giữa hai nhóm ngày này?
+
+  seed: 20262
+  nguon_du_lieu:
+    - ten: "OpenAQ v3 tram 7441 Ha Noi (2020-2024)"
+      loai: "json"
+      duong_dan: "data/raw"
+    - ten: "WAQI COVID-19 Air Quality Ha Noi (2020-2024)"
+      loai: "csv"
+      duong_dan: "data/raw"
+
+duong_dan:
+  thu_muc_raw: "data/raw"
+  thu_muc_external: "data/external"
+  thu_muc_interim: "data/interim"
+  thu_muc_processed: "data/processed"
+  tep_openaq_sach: "data/interim/openaq_gio_sach.csv"
+  tep_waqi_sach: "data/interim/waqi_ngay_sach.csv"
+  tep_khoa_lech: "data/interim/khoa_khong_khop.csv"
+  tep_gio_hop_nhat: "data/processed/gio_hop_nhat.csv"
+  tep_ngay_sach: "data/processed/ngay.csv"
+  thu_muc_ket_qua: "ket_qua"
+  thu_muc_hinh: "ket_qua/hinh"
+  thu_muc_bang: "ket_qua/bang"
+  tom_tat: "ket_qua/tom_tat.json"
+  nhat_ky: "ket_qua/nhat_ky.log"
+
+openaq:
+  url_goc: "https://api.openaq.org/v3"
+  bien_moi_truong_key: "OPENAQ_API_KEY"
+  location_id: 7441
+  tham_so: "pm25"
+  don_vi_chuan: "µg/m³"
+  cac_nam: [2020, 2021, 2022, 2023, 2024]
+  mau_tep_dem: "data/raw/openaq_7441_{nam}.json"
+  limit: 1000
+  timeout_giay: 30
+  nghi_giua_trang_giay: 1.1
+  so_lan_thu_lai: 3
+
+waqi:
+  mau_tep_csv: "data/raw/waqi-covid19-airqualitydata-{nam}.csv"
+  cac_nam: [2020, 2021, 2022, 2023, 2024]
+  quoc_gia: "VN"
+  thanh_pho: "Hanoi"
+  kich_thuoc_khoi: 200000
+
+lam_sach:
+  ngay_bat_dau: "2020-01-01"
+  ngay_ket_thuc: "2024-12-31"
+  pm25_toi_thieu: 0.0
+  loai_bo_co_loi: true
+  chuan_hoa_don_vi:
+    "ug/m3": "µg/m³"
+    "ug/m³": "µg/m³"
+    "µg/m3": "µg/m³"
+  chuan_hoa_specie:
+    "wind speed": "wind-speed"
+    "wind gust": "wind-gust"
+  bien_khi_tuong:
+    - "wind-speed"
+    - "temperature"
+    - "humidity"
+    - "pressure"
+    - "dew"
+
+phan_tich:
+  so_gio_hop_le_toi_thieu: 18
+  so_ngay_moi_thang_toi_thieu: 15
+  phan_vi_gio_yeu: 0.25
+  phan_vi_gio_manh: 0.75
+  so_ngay_moi_nhom_toi_thieu: 4
+  do_nhay:
+    so_gio_thay_the: 20
+    phan_vi_gio_yeu_thay_the: 0.3333333333
+    phan_vi_gio_manh_thay_the: 0.6666666667
+
+bieu_do:
+  dpi: 150
+  kich_thuoc_mac_dinh: [10, 6]
