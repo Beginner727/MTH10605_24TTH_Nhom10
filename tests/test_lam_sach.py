@@ -1,0 +1,158 @@
+"""Kiem thu khau lam sach, thong ke bat bien va hop nhat du lieu."""
+
+import sys
+from pathlib import Path
+import pandas as pd
+import pytest
+
+THU_MUC_SRC = Path(__file__).resolve().parents[1] / "src"
+if str(THU_MUC_SRC) not in sys.path:
+    sys.path.insert(0, str(THU_MUC_SRC))
+
+from pm25.cau_hinh import CauHinh  # noqa: E402
+from pm25.lam_sach import (  # noqa: E402
+    BoHopNhatDuLieu,
+    lam_sach,
+    thong_ke_lam_sach,
+)
+from pm25.lop_co_so import (  # noqa: E402
+    CotToanThieuError,
+    DuLieuRongError,
+    ThieuCotError,
+)
+from pm25.nap import nap_du_lieu  # noqa: E402
+
+THU_MUC_MAU = Path(__file__).parent / "du_lieu_mau"
+
+
+def test_lam_sach_khong_sua_bang_goc_va_goi_hai_lan_nhu_nhau() -> None:
+    """Kiem tra lam_sach khong sua df truyen vao va dam bao tinh bat bien."""
+    goc = nap_du_lieu(THU_MUC_MAU / "waqi_mau.csv")
+    ban_sao_goc = goc.copy(deep=True)
+
+    lan_1 = lam_sach(goc)
+    lan_2 = lam_sach(goc)
+    lan_lap = lam_sach(lan_1)
+
+    pd.testing.assert_frame_equal(goc, ban_sao_goc)
+    pd.testing.assert_frame_equal(lan_1, lan_2)
+    pd.testing.assert_frame_equal(lan_1, lan_lap)
+    assert len(lan_1) == 3
+    gio = lan_1.loc[lan_1["Specie"] == "wind-speed", "median"].iloc[0]
+    assert gio == pytest.approx(2.8)
+
+
+def test_lam_sach_bang_rong() -> None:
+    """Ca bien bat buoc 1: bang rong phai phat ra DuLieuRongError."""
+    bang_rong = pd.DataFrame(
+        columns=["thoi_gian_utc", "pm25", "don_vi", "co_loi"]
+    )
+    with pytest.raises(DuLieuRongError):
+        lam_sach(bang_rong)
+
+
+def test_lam_sach_thieu_cot_bat_buoc() -> None:
+    """Ca bien bat buoc 2: bang thieu cot bat buoc phat ra ThieuCotError."""
+    bang_thieu = pd.DataFrame({"thoi_gian_utc": ["2021-01-01T00:00:00Z"]})
+    with pytest.raises(ThieuCotError):
+        lam_sach(bang_thieu)
+
+
+def test_lam_sach_cot_toan_gia_tri_thieu() -> None:
+    """Ca bien bat buoc 3: cot pm25 toan NaN phat ra CotToanThieuError."""
+    bang_toan_thieu = pd.DataFrame(
+        {
+            "thoi_gian_utc": [
+                "2021-01-01T00:00:00Z",
+                "2021-01-01T01:00:00Z",
+            ],
+            "pm25": [None, float("nan")],
+            "don_vi": ["µg/m³", "µg/m³"],
+            "co_loi": [False, False],
+        }
+    )
+    with pytest.raises(CotToanThieuError):
+        lam_sach(bang_toan_thieu)
+
+
+def test_thong_ke_lam_sach_bat_bien_waqi_tinh_tay() -> None:
+    """Kiem thu bat bien: doi chieu thong_ke_lam_sach voi dap so tinh tay WAQI."""
+    truoc = nap_du_lieu(THU_MUC_MAU / "waqi_mau.csv")
+    sau = lam_sach(truoc)
+    ket_qua = thong_ke_lam_sach(truoc, sau)
+    assert ket_qua == {
+        "gia_tri_thieu": 1,
+        "ban_ghi_trung": 1,
+        "kieu_sai": 1,
+        "danh_muc_chuan_hoa": 2,
+    }
+
+
+def test_thong_ke_lam_sach_bat_bien_openaq_tinh_tay() -> None:
+    """Kiem thu bat bien: doi chieu thong_ke_lam_sach voi dap so tinh tay OpenAQ."""
+    truoc = nap_du_lieu(THU_MUC_MAU / "openaq_mau.json")
+    sau = lam_sach(truoc)
+    ket_qua = thong_ke_lam_sach(truoc, sau)
+    assert len(sau) == 2
+    assert ket_qua == {
+        "gia_tri_thieu": 1,
+        "ban_ghi_trung": 1,
+        "kieu_sai": 2,
+        "danh_muc_chuan_hoa": 1,
+    }
+
+
+def test_thong_ke_lam_sach_bang_rong() -> None:
+    """Ca bien cho thong_ke_lam_sach khi bang dau vao rong."""
+    rong = pd.DataFrame(
+        columns=["thoi_gian_utc", "pm25", "don_vi", "co_loi"]
+    )
+    with pytest.raises(DuLieuRongError):
+        thong_ke_lam_sach(rong, rong)
+
+
+def test_hop_nhat_du_lieu_phat_hien_khoa_khong_khop() -> None:
+    """Kiem tra BoHopNhatDuLieu tao du chuoi ngay va ghi nhan khoa lech."""
+    cfg = CauHinh(
+        {
+            "du_an": {"seed": 20262},
+            "duong_dan": {},
+            "openaq": {"don_vi_chuan": "µg/m³"},
+            "waqi": {},
+            "lam_sach": {
+                "ngay_bat_dau": "2021-01-01",
+                "ngay_ket_thuc": "2021-01-03",
+                "bien_khi_tuong": ["wind-speed", "temperature"],
+            },
+            "phan_tich": {},
+            "bieu_do": {},
+        }
+    )
+    oaq_sach = lam_sach(nap_du_lieu(THU_MUC_MAU / "openaq_mau.json"))
+    waqi_sach = lam_sach(nap_du_lieu(THU_MUC_MAU / "waqi_mau.csv"))
+    waqi_them = pd.DataFrame(
+        [
+            {
+                "Date": "2021-01-03",
+                "Country": "VN",
+                "City": "Hanoi",
+                "Specie": "wind-speed",
+                "count": 24.0,
+                "min": 1.0,
+                "max": 3.0,
+                "median": 2.0,
+                "variance": 0.5,
+            }
+        ]
+    )
+    waqi_gop = pd.concat([waqi_sach, waqi_them], ignore_index=True)
+    gio, ngay, lech = BoHopNhatDuLieu(cfg).hop_nhat(oaq_sach, waqi_gop)
+
+    assert len(gio) == 2
+    assert len(ngay) == 3
+    assert len(lech) == 1
+    assert lech["loai_lech"].iloc[0] == "co_gio_thieu_pm25"
+    so_gio_ngay_2 = ngay.loc[
+        ngay["ngay"] == "2021-01-02", "so_gio_hop_le"
+    ].iloc[0]
+    assert so_gio_ngay_2 == 0

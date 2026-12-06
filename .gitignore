@@ -1,0 +1,9 @@
+data/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+ket_qua/
+.env
+.vscode/
+.idea/
