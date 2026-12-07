@@ -175,6 +175,33 @@ class PhanTich:
         thang = pd.period_range(self.ngay_bat_dau, self.ngay_ket_thuc, freq="M")
         return pd.DataFrame([self.mot_thang(p.year, p.month) for p in thang])
 
+    def phan_nhom_ngay(self) -> pd.DataFrame:
+        """Phan nhom ngay theo toc do gio cua tung thang.
+        
+        Tra ve bang ngay co nhan nhom gio.
+        """
+        ngay = self.ngay_hop_le()
+        ngay["thang"] = ngay[NGAY].dt.strftime("%Y-%m")
+        cot_thang = [
+            "thang",
+            "q_thap",
+            "q_cao",
+            "ly_do"
+        ]
+        bang = self.bang_thang()[cot_thang]
+        ngay = ngay.merge(
+            bang,
+            on="thang",
+            how="left",
+            validate="many_to_one",
+        )
+        ngay["nhom_gio"] = "khong_du_mau"
+        hop_le = ngay["ly_do"].eq("")
+        ngay.loc[hop_le, "nhom_gio"] = "trung_gian"
+        ngay.loc[hop_le & ngay[GIO].le(ngay["q_thap"]), "nhom_gio"] = "gio_yeu"
+        ngay.loc[hop_le & ngay[GIO].ge(ngay["q_cao"]), "nhom_gio"] = "gio_manh"
+        return ngay.rename(columns={"ly_do": "ly_do_thang"})
+    
     def tra_loi(self) -> dict[str, object]:
         """Tra ve cau tra loi so cho toan ky (moi thang mot gia tri delta)."""
         bang = self.bang_thang()

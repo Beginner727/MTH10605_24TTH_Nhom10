@@ -273,3 +273,52 @@ def test_hai_ham_cong_khai_khong_can_data(
     dap_an = tra_loi_cau_hoi(du_lieu_mau)
     assert bang.iloc[0]["n_ngay"] == 16
     assert dap_an["trung_vi_delta"] == pytest.approx(8)
+
+
+def test_phan_nhom_ngay_co_du_ba_nhom(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+) -> None:
+    pt = PhanTich(du_lieu_mau, cau_hinh_mau)
+    kq = pt.phan_nhom_ngay()
+    dem = kq["nhom_gio"].value_counts()
+    assert len(kq) == 16
+    assert dem["gio_yeu"] == 4
+    assert dem["trung_gian"] == 8
+    assert dem["gio_manh"] == 4
+    assert set(kq["ly_do_thang"]) == {""}
+    
+
+def test_phan_nhom_ngay_thang_thieu_ngay(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+) -> None:
+    # Chi su dung 14 ngay, nho hon nguong 15
+    df = du_lieu_mau.iloc[:14].copy()
+    pt = PhanTich(df, cau_hinh_mau)
+    kq = pt.phan_nhom_ngay()
+    assert len(kq) == 14
+    assert kq["nhom_gio"].eq("khong_du_mau").all()
+    assert kq["ly_do_thang"].eq("thieu_ngay").all()
+    
+    
+def test_phan_nhom_ngay_giu_dong_hang_ngoai_nguong(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+) -> None:
+    df = du_lieu_mau.copy()
+    df["wind_speed"] = [0] * 5 + list(range(1, 12))
+    kq = PhanTich(df, cau_hinh_mau).phan_nhom_ngay()
+    assert kq["nhom_gio"].eq("gio_yeu").sum() == 5
+    assert kq["nhom_gio"].eq("gio_manh").sum() == 4
+    assert kq["nhom_gio"].eq("trung_gian").sum() == 7
+    
+    
+def test_phan_nhom_ngay_khong_sua_dataframe_goc(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+) -> None:
+    ban_sao = du_lieu_mau.copy(deep=True)
+    pt = PhanTich(du_lieu_mau, cau_hinh_mau)
+    pt.phan_nhom_ngay()
+    pd.testing.assert_frame_equal(du_lieu_mau, ban_sao)
