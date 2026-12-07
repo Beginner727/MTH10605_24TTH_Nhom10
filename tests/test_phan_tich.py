@@ -412,7 +412,7 @@ def test_khi_tuong_nhom_thang_bi_loai(
     du_lieu_khi_tuong,
     cau_hinh_mau,
 ):
-    # Chỉ còn 14 ngày, không đủ 15 ngày
+    # Chi con 14 ngay, khong du 15 ngay
     df = du_lieu_khi_tuong.iloc[:14].copy()
     bang = PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
     assert bang.empty

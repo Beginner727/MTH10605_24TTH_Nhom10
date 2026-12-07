@@ -176,7 +176,7 @@ class PhanTich:
         return pd.DataFrame([self.mot_thang(p.year, p.month) for p in thang])
 
     def phan_nhom_ngay(self) -> pd.DataFrame:
-        """Phan nhom ngay theo toc do gio cua tung thang;
+        """Phan nhom ngay theo toc do gio cua tung thang.
         
         Tra ve bang ngay co nhan nhom gio.
         """
