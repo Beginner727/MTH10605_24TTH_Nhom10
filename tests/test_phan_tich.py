@@ -322,3 +322,109 @@ def test_phan_nhom_ngay_khong_sua_dataframe_goc(
     pt = PhanTich(du_lieu_mau, cau_hinh_mau)
     pt.phan_nhom_ngay()
     pd.testing.assert_frame_equal(du_lieu_mau, ban_sao)
+
+
+@pytest.fixture
+def du_lieu_khi_tuong(
+    du_lieu_mau: pd.DataFrame,
+) -> pd.DataFrame:
+    """Tao du lieu de kiem tra bang tay."""
+    df = du_lieu_mau.copy(deep=True)
+    df["temperature"] = ([10.0] * 4 + [15.0] * 8 + [20.0] * 4)
+    df["humidity"] = ([80.0] * 4 + [70.0] * 8 + [60.0] * 4)
+    df["pressure"] = ([1010.0] * 4 + [1012.0] * 8 + [1014.0] * 4)
+    return df
+
+
+def test_khi_tuong_nhom_tinh_trung_vi(
+    du_lieu_khi_tuong,
+    cau_hinh_mau,
+):
+    pt = PhanTich(du_lieu_khi_tuong, cau_hinh_mau,)
+    bang = pt.khi_tuong_nhom()
+    assert len(bang) == 3
+    
+    nhiet = bang.loc[bang["bien"].eq("temperature")].iloc[0]
+    assert nhiet["n_yeu_co_du_lieu"] == 4
+    assert nhiet["n_manh_co_du_lieu"] == 4
+    assert nhiet["trung_vi_yeu"] == pytest.approx(10)
+    assert nhiet["trung_vi_manh"] == pytest.approx(20)
+    assert nhiet["chenh_lech_yeu_tru_manh"] == pytest.approx(-10)
+    
+    am = bang.loc[bang["bien"].eq("humidity")].iloc[0]
+    assert am["chenh_lech_yeu_tru_manh"] == pytest.approx(20)
+    
+    ap_suat = bang.loc[bang["bien"].eq("pressure")].iloc[0]
+    assert ap_suat["chenh_lech_yeu_tru_manh"] == pytest.approx(-4)
+    
+
+def test_khi_tuong_nhom_toan_nan(
+    du_lieu_khi_tuong,
+    cau_hinh_mau,
+):    
+    df = du_lieu_khi_tuong.copy()
+    df["pressure"] = np.nan
+    bang = PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
+    ap_suat = bang.loc[bang["bien"].eq("pressure")].iloc[0]
+    assert ap_suat["n_yeu_co_du_lieu"] == 0
+    assert ap_suat["n_manh_co_du_lieu"] == 0
+    assert pd.isna(ap_suat["chenh_lech_yeu_tru_manh"])
+    
+
+def test_khi_tuong_nhom_thieu_mot_phan(
+    du_lieu_khi_tuong,
+    cau_hinh_mau,
+):
+    df = du_lieu_khi_tuong.copy()
+    
+    # Mot ngay gio yeu thieu nhiet do
+    df.loc[0, "temperature"] = np.nan
+    bang = PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
+    nhiet = bang.loc[bang["bien"].eq("temperature")].iloc[0]
+    assert nhiet["n_yeu_co_du_lieu"] == 3
+    assert nhiet["n_manh_co_du_lieu"] == 4
+    assert nhiet["trung_vi_yeu"] == pytest.approx(10)
+    assert nhiet["chenh_lech_yeu_tru_manh"] == pytest.approx(-10)
+    
+    
+def test_khi_tuong_nhom_thieu_cot(
+    du_lieu_khi_tuong,
+    cau_hinh_mau,
+):
+    df = du_lieu_khi_tuong.drop(columns="humidity")
+    with pytest.raises(ThieuCotError, match="humidity"):
+        PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
+
+
+
+def test_khi_nhom_sai_kieu(
+    du_lieu_khi_tuong,
+    cau_hinh_mau,
+):
+    df = du_lieu_khi_tuong.copy()
+    df["temperature"] = df["temperature"].astype(str)
+    with pytest.raises(LoiPM25Error, match="temperature"):
+        PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
+        
+        
+
+def test_khi_tuong_nhom_thang_bi_loai(
+    du_lieu_khi_tuong,
+    cau_hinh_mau,
+):
+    # Chỉ còn 14 ngày, không đủ 15 ngày
+    df = du_lieu_khi_tuong.iloc[:14].copy()
+    bang = PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
+    assert bang.empty
+    assert "chenh_lech_yeu_tru_manh" in bang.columns
+
+
+def test_khi_tuong_nhom_khong_sua_df(
+    du_lieu_khi_tuong,
+    cau_hinh_mau,
+):
+    ban_goc = du_lieu_khi_tuong.copy(deep=True)
+
+    PhanTich(du_lieu_khi_tuong, cau_hinh_mau,).khi_tuong_nhom()
+
+    pd.testing.assert_frame_equal(du_lieu_khi_tuong, ban_goc,)

@@ -176,12 +176,13 @@ class PhanTich:
         return pd.DataFrame([self.mot_thang(p.year, p.month) for p in thang])
 
     def phan_nhom_ngay(self) -> pd.DataFrame:
-        """Phan nhom ngay theo toc do gio cua tung thang.
+        """Phan nhom ngay theo toc do gio cua tung thang;
         
         Tra ve bang ngay co nhan nhom gio.
         """
         ngay = self.ngay_hop_le()
-        ngay["thang"] = ngay[NGAY].dt.strftime("%Y-%m")
+        
+        ngay["thang"] = ngay[NGAY].dt.strftime("%Y-%m") # Xac dinh thang nam cu tung ngay
         cot_thang = [
             "thang",
             "q_thap",
@@ -195,12 +196,67 @@ class PhanTich:
             how="left",
             validate="many_to_one",
         )
-        ngay["nhom_gio"] = "khong_du_mau"
+        ngay["nhom_gio"] = "khong_du_mau"   # Gan nhan mac dinh
         hop_le = ngay["ly_do"].eq("")
         ngay.loc[hop_le, "nhom_gio"] = "trung_gian"
         ngay.loc[hop_le & ngay[GIO].le(ngay["q_thap"]), "nhom_gio"] = "gio_yeu"
         ngay.loc[hop_le & ngay[GIO].ge(ngay["q_cao"]), "nhom_gio"] = "gio_manh"
+        # Doi ten cot de tranh hieu nham
         return ngay.rename(columns={"ly_do": "ly_do_thang"})
+    
+    def khi_tuong_nhom(self) -> pd.DataFrame:
+        """So sanh trung vi khi tuong giua hai nhom gio trong thang hop le."""
+        
+        cac_bien = ("temperature", "humidity", "pressure",)
+        cot_ket_qua = (
+            "thang",
+            "bien",
+            "n_yeu_co_du_lieu",
+            "n_manh_co_du_lieu",
+            "trung_vi_yeu",
+            "trung_vi_manh",
+            "chenh_lech_yeu_tru_manh",
+        )
+        
+        # Kiem tra cac cot khi tuong
+        thieu = sorted(set(cac_bien) - set(self.b.columns))
+        if thieu:
+            raise ThieuCotError(f"Thieu cot khi tuong: {', '.join(thieu)}.")
+        
+        # Cac cot khi tuong phai la kieu so
+        for bien in cac_bien:
+            if not is_numeric_dtype(self.b[bien]):
+                raise LoiPM25Error(f"Cot '{bien}' phai co kieu so.")
+
+        ngay = self.phan_nhom_ngay()    
+        ngay = ngay.loc[ngay["nhom_gio"].isin(("gio_yeu", "gio_manh"))]
+        
+        ket_qua = []
+        
+        # Phan tich rieng tung thang
+        for thang, du_lieu in ngay.groupby("thang", sort=True):
+            yeu = du_lieu.loc[du_lieu["nhom_gio"].eq("gio_yeu")]
+            manh = du_lieu.loc[du_lieu["nhom_gio"].eq("gio_manh")]
+            
+            # Phan tich tung bien khi tuong
+            for bien in cac_bien:
+                a = yeu[bien].dropna()
+                b = manh[bien].dropna()
+                
+                # Trung vi
+                m_yeu = float(a.median()) if not a.empty else float("nan")
+                m_manh = float(b.median()) if not b.empty else float("nan")
+                ket_qua.append({
+                    "thang": thang,
+                    "bien": bien,
+                    "n_yeu_co_du_lieu": int(len(a)),
+                    "n_manh_co_du_lieu": int(len(b)),
+                    "trung_vi_yeu": m_yeu,
+                    "trung_vi_manh": m_manh,
+                    "chenh_lech_yeu_tru_manh": (m_yeu - m_manh),
+                })
+        return pd.DataFrame(ket_qua, columns=cot_ket_qua,)
+                
     
     def tra_loi(self) -> dict[str, object]:
         """Tra ve cau tra loi so cho toan ky (moi thang mot gia tri delta)."""
@@ -246,3 +302,5 @@ def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
 def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
     """Ham cong khai 2: lop vo mong goi PhanTich.tra_loi()."""
     return PhanTich(df).tra_loi()
+
+
