@@ -1006,3 +1006,131 @@ def test_thang_lon_khong_co_thang_hop_le(
     assert "thang" in bang.columns
     assert "delta" in bang.columns
     assert "bien" in bang.columns
+
+
+@pytest.fixture
+def cau_hinh_do_nhay(
+    cau_hinh_mau: CauHinh,
+) -> CauHinh:
+    """Tao cau hinh gia lap cho phan tich do nhay.
+    
+    Tham so:
+        cau_hinh_mau: cau hinh kiem thu mac dinh.
+        
+    Tra ve:
+        Cau hinh da bo sung cac nguong thay the.
+        
+    Ngoai le:
+        Khong co ngoai le chu dong.
+    """
+    cau_hinh_mau["phan_tich"]["do_nhay"] = {
+        "so_gio_thay_the": 20,
+        "phan_vi_gio_yeu_thay_the": 1 / 3,
+        "phan_vi_gio_manh_thay_the": 2 / 3
+    }
+    return cau_hinh_mau
+
+
+def test_do_nhay_co_du_bon_kich_ban(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_do_nhay: CauHinh,
+) -> None:
+    """Kiem tra so luong va ket qua cua bon kich ban.
+    
+    Tham so:
+        du_lieu_mau: bang du lieu gia lap.
+        cau_hinh_do_nhay: cau hinh phan tich do nhay.
+        
+    Tra ve:
+        None
+    
+    Ngoai le:
+    AssertionError: khi ket qua khong dung ky vong.
+    """
+    pt = PhanTich(du_lieu_mau, cau_hinh_do_nhay)
+    bang = pt.do_nhay()
+    assert bang["kich_ban"].tolist() == [
+        "goc",
+        "doi_gio",
+        "doi_phan_vi",
+        "doi_ca_hai",
+    ]
+    assert len(bang) == 4
+    assert bang["trung_vi_delta"].tolist() == pytest.approx([8, 8, 6, 6])
+    assert bang["thay_doi_trung_vi_so_voi_goc"].tolist() == pytest.approx([0, 0, -2, -2])
+    assert bang["so_thang_chung"].tolist() == [1, 1, 1, 1]
+    assert bang["trung_vi_chenh_delta_cung_thang"].tolist() == pytest.approx([0, 0, -2, -2])
+
+
+def test_do_nhay_thieu_cau_hinh(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+) -> None:
+    """Kiem tra loi khi thieu cau hinh do nhay.
+    
+    Tham so:
+        du_lieu_mau: bang du lieu gia lap.
+        cau_hinh_mau: cau hinh khong co muc do_nhay.
+    
+    Tra ve:
+        None.
+    
+    Ngoai le:
+        Failed: khi LoiCauHinhError khong duojc phat sinh.
+    """
+    with pytest.raises(LoiCauHinhError, match="do_nhay"):
+        PhanTich(du_lieu_mau, cau_hinh_mau).do_nhay()
+        
+        
+def test_do_nhay_mat_thang_do_thay_nguong_gio(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_do_nhay: CauHinh,
+) -> None:
+    """Kiem tra thang bi loai khi tang nguong so gio.
+    
+    Tham so:
+        du_lieu_mau: bang du lieu gia lap.
+        cau_hinh_do_nhay: cau hinh phan tich do nhay.
+        
+    Tra ve:
+        None.
+        
+    Ngoai le:
+        AssertionError: khi ket qua khong dung ky vong.
+    """
+    df = du_lieu_mau.copy()
+    df.loc[[0, 1], "so_gio_hop_le"] = 18
+    bang = PhanTich(df, cau_hinh_do_nhay).do_nhay()
+    goc = bang.loc[bang["kich_ban"].eq("goc")].iloc[0]
+    doi_gio = bang.loc[bang["kich_ban"].eq("doi_gio")].iloc[0]
+    
+    assert goc["so_thang_hop_le"] == 1
+    assert doi_gio["so_thang_hop_le"] == 0
+    assert pd.isna(doi_gio["trung_vi_delta"])
+    assert doi_gio["so_thang_chung"] == 0
+    assert pd.isna(doi_gio["trung_vi_chenh_delta_cung_thang"])
+    
+
+def test_do_nhay_khong_sua_du_lieu_va_cau_hinh(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_do_nhay: CauHinh,
+) -> None:
+    """Kiem tra do nhay khong lam thay doi dau vao.
+    
+    Tham so:
+        du_lieu_mau: bang du lieu gia lap.
+        cau_hinh_do_nhay: cau hinh phan tich do nhay.
+        
+    Tra ve:
+        None.
+    
+    Ngoai le:
+        AssertionError: khi du lieu hoac cau hinh bi sua.
+    """
+    from copy import deepcopy
+    df_goc = du_lieu_mau.copy(deep=True)
+    c_goc = deepcopy(cau_hinh_do_nhay["phan_tich"])
+    pt = PhanTich(du_lieu_mau, cau_hinh_do_nhay)
+    pt.do_nhay()
+    pd.testing.assert_frame_equal(du_lieu_mau, df_goc)
+    assert cau_hinh_do_nhay["phan_tich"] == c_goc
