@@ -4,6 +4,7 @@ from numbers import Integral, Real
 
 import numpy as np
 import pandas as pd
+from pandas import DataFrame
 from pandas.api.types import is_numeric_dtype
 
 from .cau_hinh import CauHinh
@@ -256,7 +257,64 @@ class PhanTich:
                     "chenh_lech_yeu_tru_manh": (m_yeu - m_manh),
                 })
         return pd.DataFrame(ket_qua, columns=cot_ket_qua,)
-                
+    
+    def thang_chenh_lech_lon(self) -> pd.DataFrame:
+        """Chon cac thang co tri tuyet doi delta lon va ghep ket qua khi tuong."""
+        
+        # Doc va kiem tra cau hinh
+        phan_vi = self.c.get("phan_vi_delta_lon")
+        if (
+            isinstance(phan_vi, bool)
+            or not isinstance(phan_vi, Real)
+            or not np.isfinite(phan_vi)
+            or not (0 < phan_vi < 1)
+        ):
+            raise LoiCauHinhError("phan_tich.phan_vi_delta_lon phai la so trong (0, 1).")
+        
+        # Lay ket qua phan tich theo huong
+        bang = self.bang_thang()
+        hop_le = bang.loc[
+            bang["ly_do"].eq("") & bang["delta"].notna(),
+            ["thang", "delta"],
+        ].copy()
+        
+        # Xac dinh cau truc bang dau ra
+        cot_khi_tuong = [
+            "bien",
+            "n_yeu_co_du_lieu",
+            "n_manh_co_du_lieu",
+            "trung_vi_yeu",
+            "trung_vi_manh",
+            "chenh_lech_yeu_tru_manh",
+        ]
+        cot_dau_ra = [
+            "thang",
+            "delta",
+            "delta_tuyet_doi",
+            "nguong_delta_tuyet_doi",
+            *cot_khi_tuong,
+        ]
+        
+        if hop_le.empty:
+            return pd.DataFrame(columns=cot_dau_ra)
+        
+        hop_le["delta_tuyet_doi"] = (hop_le["delta"].abs()) # Tri tuyet doi delta
+        nguong = float(hop_le["delta_tuyet_doi"].quantile(phan_vi)) # Phan vi tren thang hop le
+        
+        # Chon thang co |delta| lon
+        noi_bat = hop_le.loc[hop_le["delta_tuyet_doi"].ge(nguong)].copy()
+        noi_bat["nguong_delta_tuyet_doi"] = nguong
+        
+        khi_tuong = self.khi_tuong_nhom()
+        ket_qua = noi_bat.merge(
+            khi_tuong,
+            on="thang",
+            how="left",
+            validate="one_to_many"
+        )
+        return (
+            ket_qua[cot_dau_ra].sort_values(["thang", "bien"]).reset_index(drop=True)
+        )
     
     def tra_loi(self) -> dict[str, object]:
         """Tra ve cau tra loi so cho toan ky (moi thang mot gia tri delta)."""

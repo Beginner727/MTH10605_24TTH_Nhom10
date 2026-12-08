@@ -339,7 +339,7 @@ def du_lieu_khi_tuong(
 def test_khi_tuong_nhom_tinh_trung_vi(
     du_lieu_khi_tuong,
     cau_hinh_mau,
-):
+) -> None:
     pt = PhanTich(du_lieu_khi_tuong, cau_hinh_mau,)
     bang = pt.khi_tuong_nhom()
     assert len(bang) == 3
@@ -361,7 +361,7 @@ def test_khi_tuong_nhom_tinh_trung_vi(
 def test_khi_tuong_nhom_toan_nan(
     du_lieu_khi_tuong,
     cau_hinh_mau,
-):    
+) -> None:    
     df = du_lieu_khi_tuong.copy()
     df["pressure"] = np.nan
     bang = PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
@@ -374,7 +374,7 @@ def test_khi_tuong_nhom_toan_nan(
 def test_khi_tuong_nhom_thieu_mot_phan(
     du_lieu_khi_tuong,
     cau_hinh_mau,
-):
+) -> None:
     df = du_lieu_khi_tuong.copy()
     
     # Mot ngay gio yeu thieu nhiet do
@@ -390,7 +390,7 @@ def test_khi_tuong_nhom_thieu_mot_phan(
 def test_khi_tuong_nhom_thieu_cot(
     du_lieu_khi_tuong,
     cau_hinh_mau,
-):
+) -> None:
     df = du_lieu_khi_tuong.drop(columns="humidity")
     with pytest.raises(ThieuCotError, match="humidity"):
         PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
@@ -400,7 +400,7 @@ def test_khi_tuong_nhom_thieu_cot(
 def test_khi_nhom_sai_kieu(
     du_lieu_khi_tuong,
     cau_hinh_mau,
-):
+) -> None:
     df = du_lieu_khi_tuong.copy()
     df["temperature"] = df["temperature"].astype(str)
     with pytest.raises(LoiPM25Error, match="temperature"):
@@ -411,7 +411,7 @@ def test_khi_nhom_sai_kieu(
 def test_khi_tuong_nhom_thang_bi_loai(
     du_lieu_khi_tuong,
     cau_hinh_mau,
-):
+) -> None:
     # Chi con 14 ngay, khong du 15 ngay
     df = du_lieu_khi_tuong.iloc[:14].copy()
     bang = PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
@@ -422,9 +422,99 @@ def test_khi_tuong_nhom_thang_bi_loai(
 def test_khi_tuong_nhom_khong_sua_df(
     du_lieu_khi_tuong,
     cau_hinh_mau,
-):
+) -> None:
     ban_goc = du_lieu_khi_tuong.copy(deep=True)
 
     PhanTich(du_lieu_khi_tuong, cau_hinh_mau,).khi_tuong_nhom()
 
     pd.testing.assert_frame_equal(du_lieu_khi_tuong, ban_goc,)
+    
+
+@pytest.fixture
+def cau_hinh_noi_bat(cau_hinh_mau) -> CauHinh:
+    """Tao cau hinh kiem thu cac thang co chenh lech lon."""
+    cau_hinh_mau["lam_sach"]["ngay_ket_thuc"] = ("2021-04-30")
+    cau_hinh_mau["phan_tich"]["phan_vi_delta_lon"] = 0.75
+    return cau_hinh_mau
+
+
+def du_lieu_bon_thang(deltas: list[float]) -> pd.DataFrame:
+    """Tao du lieu theo thang voi cac gia tri delta biet truoc."""
+    dong = []
+    for thang, delta in enumerate(deltas, start=1):
+        ngay_thang = pd.date_range(
+            f"2021-{thang:-2d}-01",
+            periods=16,
+        )
+        for i, ngay in enumerate(ngay_thang):
+            if i < 4:
+                pm = 100 + delta / 2
+            elif i >= 12:
+                pm = 100 - delta / 2
+            else:
+                pm = 100
+                
+            dong.append({
+                "ngay": ngay,
+                "so_gio_hop_le": 24,
+                "pm25_trung_binh": pm,
+                "wind_speed": float(i),
+                "temperature": (10.0 if i < 4 else 20.0),
+                "humidity": (80.0 if i < 4 else 60.0),
+                "pressure": (1010.0 if i < 4 else 1014.0),
+            })
+    return pd.DataFrame(dong)
+
+
+def test_thang_lon_chon_dung_phan_vi(cau_hinh_noi_bat) -> None:
+    """Kiem tra chon thang co tri tuyet doi delta dat phan vi 75% va ghep khi tuong."""
+    df = du_lieu_bon_thang([10, 20, 30, 40])
+    pt = PhanTich(df, cau_hinh_noi_bat)
+    bang = pt.thang_chenh_lech_lon()
+    
+    # Q75 cua [10, 20, 30, 40] bang 32.5
+    assert set(bang["thang"]) == {"2021-04"}
+    assert bang["nguong_delta_tuyet_doi"].iloc[0] == pytest.approx(32.5)
+    
+    nhiet = bang.loc[bang["bien"].eq("temperature")].iloc[0]
+    assert nhiet["chenh_lech_yeu_tru_manh"] == pytest.approx(-10)
+    
+
+def test_thang_lon_chon_delta_am(cau_hinh_noi_bat) -> None:
+    """Kiem tra thang co delta am nhung tri tuyet doi lon van duoc chon."""
+    df = du_lieu_bon_thang([-60, 20, 30, 40])
+    bang = PhanTich(df, cau_hinh_noi_bat).thang_chenh_lech_lon()
+    
+    assert set(bang["thang"]) == {"2021-01"}
+    assert bang["delta"].iloc[0] == pytest.approx(-60)
+    assert bang["delta_tuyet_doi"].iloc[0] == pytest.approx(60)   
+    
+
+def test_thang_lon_bo_thang_khong_hop_le(cau_hinh_noi_bat) -> None:
+    """Kiem tra loai thang khong hop le truoc khi tinh phan vi tri tuyet doi delta."""
+    df = du_lieu_bon_thang([100, 20, 30, 40])
+    
+    # Thang 01 chi con 14 ngay
+    df = df.loc[
+        ~((df["ngay"].dt.month == 1) & (df["ngay"].dt.day > 14))
+    ]
+    bang = PhanTich(df, cau_hinh_noi_bat).thang_chenh_lech_lon()
+    
+    # Chi tinh phan vi tu [20, 30, 40]
+    assert set(bang["thang"]) == {"2021-04"}
+    assert bang["nguong_delta_tuyet_doi"].iloc[0] == pytest.approx(35)
+
+
+def test_thang_lon_khong_co_thang_hop_le(
+    du_lieu_mau,
+    cau_hinh_noi_bat,
+) -> None:
+    """Kiem tra bang thang chenh lech lon rong va giu cac cot can thiet khi khong co thang hop le."""
+    df = du_lieu_mau.copy()
+    df["wind_speed"] = 2.0
+    bang = PhanTich(df, cau_hinh_noi_bat).thang_chenh_lech_lon()
+    assert isinstance(bang, pd.DataFrame)
+    assert bang.empty
+    assert "thang" in bang.columns
+    assert "delta" in bang.columns
+    assert "bien" in bang.columns

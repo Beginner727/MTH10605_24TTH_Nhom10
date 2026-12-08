@@ -80,6 +80,7 @@ phan_tich:
   phan_vi_gio_yeu: 0.25
   phan_vi_gio_manh: 0.75
   so_ngay_moi_nhom_toi_thieu: 4
+  phan_vi_delta_lon: 0.75
   do_nhay:
     so_gio_thay_the: 20
     phan_vi_gio_yeu_thay_the: 0.3333333333
