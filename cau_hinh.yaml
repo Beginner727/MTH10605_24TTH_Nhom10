@@ -88,7 +88,7 @@ phan_tich:
 
 bieu_do:
   dpi: 150
-  kich_thuoc: [10, 6]
+  kich_thuoc: [12, 9]
 
 du_bao:
   window: 7

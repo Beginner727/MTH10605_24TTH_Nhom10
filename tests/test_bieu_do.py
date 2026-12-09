@@ -53,7 +53,7 @@ def cau_hinh_mau() -> CauHinh:
         },
         "bieu_do": {
             "dpi": 150,
-            "kich_thuoc": [10, 6],
+            "kich_thuoc": [12, 9],
         },
     })
     
@@ -478,3 +478,100 @@ def test_ve_tuong_quan_khong_co_ngay_hop_le(
     tep = bd.ve_tuong_quan_gio_pm25(tmp_path)
     assert tep.is_file()
     assert tep.stat().st_size > 0
+    
+    
+def test_ve_do_nhay_noi_dung(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Kiem tra noi dung cua ba bieu do con do nhay.
+
+    Tham so:
+        du_lieu_mau: bang du lieu gia lap.
+        cau_hinh_mau: cau hinh kiem thu.
+        tmp_path: thu muc tam cua pytest.
+        monkeypatch: doi tuong thay the phuong thuc.
+
+    Tra ve:
+        None.
+
+    Ngoai le:
+        AssertionError: khi noi dung bieu do khong dung.
+    """
+    bd = BieuDo(du_lieu_mau, cau_hinh_mau)
+    nan = float("nan")
+    bang = pd.DataFrame({
+        "kich_ban": [
+            "goc",
+            "doi_gio",
+            "doi_phan_vi",
+            "doi_ca_hai",
+        ],
+        "trung_vi_delta": [14.0, 13.0, nan, 12.0],
+        "so_thang_hop_le": [5, 4, 0, 3],
+        "so_thang_chung": [5, 3, 0, 2],
+        "thay_doi_trung_vi_so_voi_goc": [0.0, -1.0, nan, -2.0],
+        "trung_vi_chenh_delta_cung_thang": [0.0, 2.0, nan, -3.0],
+    })
+    
+    monkeypatch.setattr(type(bd.pt), "do_nhay", lambda self: bang)
+    
+    hinh = {}
+    def luu_gia(self, fig, thu_muc_ra, ten_tep):
+        hinh["fig"] = fig
+        return Path(thu_muc_ra) / ten_tep
+    
+    monkeypatch.setattr(BieuDo, "_luu_hinh", luu_gia)
+    tep = bd.ve_do_nhay(tmp_path)
+    assert tep.name == "06_do_nhay.png"
+    fig = hinh["fig"]
+    assert len(fig.axes) == 3
+    ax1, ax2, ax3 = fig.axes
+    
+    # Kiem tra so nhom cot cua tung bieu do
+    assert len(ax1.containers) == 1
+    assert len(ax2.containers) == 2
+    assert len(ax3.containers) == 2
+    
+    # Kiem tra trung vi delta.
+    assert [
+        cot.get_height() 
+        for cot in ax1.containers[0]
+    ] == pytest.approx([14.0, 13.0, nan, 12.0], nan_ok=True)
+    
+    # Kiem tra so thang hop le.
+    assert [
+        cot.get_height()
+        for cot in ax2.containers[0]
+    ] == [5, 4, 0, 3]
+    
+    # Kiem tra so thang chung.
+    assert [
+        cot.get_height()
+        for cot in ax2.containers[1]
+    ] == [5, 3, 0, 2]
+    
+    # Kiem tra thay doi trung vi toan ky.
+    assert [
+        cot.get_height()
+        for cot in ax3.containers[0]
+    ] == pytest.approx([0.0, -1.0, nan, -2.0], nan_ok=True)
+    
+    # Kiem tra thay doi tren cung tap thang.
+    assert [
+        cot.get_height()
+        for cot in ax3.containers[1]
+    ] == pytest.approx([0.0, 2.0, nan, -3.0], nan_ok=True)
+    
+    # Kiem tra nhan du lieu thieu.
+    assert sum(
+        text.get_text() == "N/A"
+        for text in ax1.texts
+    ) == 1
+    
+    assert sum(
+        text.get_text() == "N/A"
+        for text in ax3.texts
+    ) == 2
