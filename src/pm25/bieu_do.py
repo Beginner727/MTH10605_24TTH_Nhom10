@@ -518,6 +518,200 @@ class BieuDo:
         
         return self._luu_hinh(fig, thu_muc_ra, "06_do_nhay.png")
     
+    def ve_tuong_quan_gio_pm25(
+        self,
+        thu_muc_ra: str | Path,
+    ) -> Path:
+        """Ve moi lien he giua toc do gio va nong do PM2.5.
+
+        Tham so:
+            thu_muc_ra: thu muc chua bieu do dau ra.
+
+        Tra ve:
+            Duong dan den tep bieu do tuong quan.
+
+        Ngoai le:
+            OSError: khi khong the ghi tep bieu do.
+        """
+        df = self.pt.ngay_hop_le()
+        df = df[["wind_speed", "pm25_trung_binh"]].dropna()
+        
+        fig = Figure(figsize=self.kich_thuoc, layout="constrained")
+        ax = fig.subplots()
+        gio = df["wind_speed"]
+        pm25 = df["pm25_trung_binh"]
+        
+        ax.scatter(
+            gio,
+            pm25,
+            color="steelblue",
+            alpha=0.45,
+            s=18,
+            edgecolor="none",
+            label="Valid days",
+        )
+        
+        # Tinh he so tuong quan Spearman.
+        rho = float("nan")
+        if (len(df) >= 2 and gio.nunique() > 1 and pm25.nunique() > 1):
+            rho = gio.rank(method="average").corr(pm25.rank(method="average"))
+        if pd.notna(rho):
+                nhan_rho = f"Spearman ρ = {rho:.3f}"
+        else:
+            nhan_rho = "Spearman ρ = N/A"
+            
+        ax.text(
+            0.98,
+            0.98,
+            f"{nhan_rho}\nn = {len(df)} days",
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+            bbox={
+                "boxstyle": "round",
+                "facecolor": "white",
+                "edgecolor": "gray",
+                "alpha": 0.9,
+            },
+        )
+        if df.empty:
+            ax.text(
+                0.5,
+                0.5,
+                "No valid data",
+                transform=ax.transAxes,
+                ha="center",
+                va="center",
+            )
+        ax.set_title("Relationship Between Wind Speed and PM2.5")
+        ax.set_xlabel("Wind speed (m/s)")
+        ax.set_ylabel("Daily mean PM2.5 (µg/m³)")
+        ax.grid(alpha=0.25)
+        ax.legend(loc="upper left")
+        
+        return self._luu_hinh(fig, thu_muc_ra, "07_tuong_quan_gio_pm25.png")
+    
+    def ve_delta_theo_thang_trong_nam(
+        self,
+        thu_muc_ra: str | Path,
+    ) -> Path:
+        """Ve phan bo delta theo thang trong nam qua cac nam.
+
+        Tham so:
+            thu_muc_ra: thu muc chua bieu do dau ra.
+
+        Tra ve:
+            Duong dan den tep bieu do delta theo thang trong nam.
+
+        Ngoai le:
+            OSError: khi khong the ghi tep bieu do.
+        """
+        fig = Figure(figsize=self.kich_thuoc, layout="constrained")
+        ax = fig.subplots()
+        
+        hop_le = (self.bang["ly_do"].eq("") & self.bang["delta"].notna())
+        bang = self.bang.loc[hop_le, ["thang", "delta"]].copy()
+        bang["thang_trong_nam"] = pd.to_datetime(bang["thang"], format="%Y-%m").dt.month
+        ten_thang = [
+            "Jan", "Feb", "Mar", "Apr",
+            "May", "Jun", "Jul", "Aug",
+            "Sep", "Oct", "Nov", "Dec",
+        ]
+        du_lieu = []
+        vi_tri = []
+        so_quan_sat = []
+        
+        diem_x = []
+        diem_y = []
+        for thang in range(1, 13):
+            delta = bang.loc[bang["thang_trong_nam"].eq(thang), "delta"]
+            n = len(delta)
+            so_quan_sat.append(n)
+            
+            if delta.empty:
+                continue
+            du_lieu.append(delta.tolist())
+            vi_tri.append(thang)
+            
+            # Dich chuyen nhe cac diem de tranh chong len nhau.
+            for i, gia_tri in enumerate(delta):
+                if n == 1:
+                    do_lech = 0.0
+                else:
+                    do_lech = -0.16 + 0.32 * i / (n - 1)
+                
+                diem_x.append(thang + do_lech)
+                diem_y.append(gia_tri)
+        if du_lieu:
+            ax.boxplot(
+                du_lieu,
+                positions=vi_tri,
+                widths=0.5,
+                patch_artist=True,
+                showfliers=False,
+                manage_ticks=False,
+                boxprops={
+                    "facecolor": "lightsteelblue",
+                    "edgecolor": "steelblue",
+                },
+                medianprops={
+                    "color": "darkorange",
+                    "linewidth": 2,
+                },
+                whiskerprops={
+                    "color": "steelblue",
+                },
+                capprops={
+                    "color": "steelblue",
+                },
+            )
+            ax.scatter(
+                diem_x,
+                diem_y,
+                color="steelblue",
+                alpha=0.8,
+                s=22,
+                zorder=3,
+                label="Individual observations",
+            )
+            ax.plot(
+                [],
+                [],
+                color="darkorange",
+                linewidth=2,
+                label="Median",
+            )
+        else:
+            ax.text(
+                0.5,
+                0.5,
+                "No valid months",
+                transform=ax.transAxes,
+                ha="center",
+                va="center",
+            )
+        ax.axhline(
+            y=0,
+            color="black",
+            linestyle="--",
+            linewidth=1,
+            label="Zero difference",
+        )
+        nhan = [
+            f"{ten}\n(n={n})"
+            for ten, n in zip(ten_thang, so_quan_sat)
+        ]
+        ax.set_xticks(list(range(1, 13)))
+        ax.set_xticklabels(nhan)
+        ax.set_xlim(0.5, 12.5)
+        ax.set_title("Monthly Patterns of PM2.5 Differences Across Years")
+        ax.set_xlabel("Calendar month")
+        ax.set_ylabel("PM2.5 difference (µg/m³)")
+        ax.grid(axis="y", alpha=0.25)
+        ax.legend()
+        
+        return self._luu_hinh(fig, thu_muc_ra, "08_delta_theo_thang_trong_nam.png")
+    
     def ve_tat_ca(
         self,
         thu_muc_ra: str | Path,
@@ -540,6 +734,8 @@ class BieuDo:
             self.ve_phan_bo_delta(thu_muc_ra),
             self.ve_khi_tuong_thang_lon(thu_muc_ra),
             self.ve_do_nhay(thu_muc_ra),
+            self.ve_tuong_quan_gio_pm25(thu_muc_ra),
+            self.ve_delta_theo_thang_trong_nam(thu_muc_ra), 
         ]
         
 
