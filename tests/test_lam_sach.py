@@ -1,9 +1,11 @@
 """Kiem thu khau lam sach, thong ke bat bien va hop nhat du lieu."""
 
+import subprocess
 import sys
 from pathlib import Path
 import pandas as pd
 import pytest
+import yaml
 
 THU_MUC_SRC = Path(__file__).resolve().parents[1] / "src"
 if str(THU_MUC_SRC) not in sys.path:
@@ -12,12 +14,14 @@ if str(THU_MUC_SRC) not in sys.path:
 from pm25.cau_hinh import CauHinh  # noqa: E402
 from pm25.lam_sach import (  # noqa: E402
     BoHopNhatDuLieu,
+    BoLamSach,
     lam_sach,
     thong_ke_lam_sach,
 )
 from pm25.lop_co_so import (  # noqa: E402
     CotToanThieuError,
     DuLieuRongError,
+    LoiPM25Error,
     ThieuCotError,
 )
 from pm25.nap import nap_du_lieu  # noqa: E402
@@ -156,3 +160,74 @@ def test_hop_nhat_du_lieu_phat_hien_khoa_khong_khop() -> None:
         ngay["ngay"] == "2021-01-02", "so_gio_hop_le"
     ].iloc[0]
     assert so_gio_ngay_2 == 0
+
+
+def test_thong_ke_dem_trung_sau_loc_va_dung_nguong_cau_hinh() -> None:
+    truoc = nap_du_lieu(THU_MUC_MAU / "openaq_mau.json").iloc[[0, 1]].copy()
+    truoc["pm25"] = [15.0, 46.0]
+    cfg = CauHinh.tu_tep(THU_MUC_SRC.parent / "cau_hinh.yaml")
+    cfg["lam_sach"]["pm25_toi_thieu"] = 20.0
+    bo_lam_sach = BoLamSach(cfg)
+    sau = bo_lam_sach.thuc_hien(truoc)
+
+    assert sau["pm25"].tolist() == [46.0]
+    assert bo_lam_sach.thong_ke(truoc, sau) == {
+        "gia_tri_thieu": 0,
+        "ban_ghi_trung": 0,
+        "kieu_sai": 1,
+        "danh_muc_chuan_hoa": 0,
+    }
+    with pytest.raises(LoiPM25Error, match="so|dong"):
+        bo_lam_sach.thong_ke(truoc, truoc)
+
+
+def test_lam_sach_openaq_co_dang_chu() -> None:
+    truoc = nap_du_lieu(THU_MUC_MAU / "openaq_mau.json").iloc[[0, 3, 5]].copy()
+    truoc["co_loi"] = ["False", "True", "khong_ro"]
+    sau = lam_sach(truoc)
+
+    assert sau["pm25"].tolist() == [45.0]
+    assert sau["co_loi"].tolist() == [False]
+
+
+def test_hop_nhat_kiem_tra_cot_va_khoa_trung() -> None:
+    cfg = CauHinh.tu_tep(THU_MUC_SRC.parent / "cau_hinh.yaml")
+    oaq = lam_sach(nap_du_lieu(THU_MUC_MAU / "openaq_mau.json"))
+    waqi = lam_sach(nap_du_lieu(THU_MUC_MAU / "waqi_mau.csv"))
+    gop = BoHopNhatDuLieu(cfg)
+
+    with pytest.raises(ThieuCotError, match="OpenAQ.*pm25"):
+        gop.hop_nhat(oaq.drop(columns="pm25"), waqi)
+
+    gio_hanoi = waqi.loc[waqi["Specie"] == "wind-speed"]
+    nhieu_noi = pd.concat([waqi, gio_hanoi.assign(City="Da Nang")], ignore_index=True)
+    with pytest.raises(LoiPM25Error, match="WAQI trung khoa.*wind-speed"):
+        gop.hop_nhat(oaq, nhieu_noi)
+
+
+def test_chay_lam_sach_tu_hai_nguon_mau(tmp_path: Path) -> None:
+    goc = THU_MUC_SRC.parent
+    du_lieu_cfg = yaml.safe_load((goc / "cau_hinh.yaml").read_text(encoding="utf-8"))
+    du_lieu_cfg["lam_sach"].update(ngay_bat_dau="2021-01-01", ngay_ket_thuc="2021-01-03")
+    raw = tmp_path / "data" / "raw"
+    raw.mkdir(parents=True)
+    for tep in ("openaq_mau.json", "waqi_mau.csv"):
+        (raw / tep).write_bytes((THU_MUC_MAU / tep).read_bytes())
+    (tmp_path / "test.yaml").write_text(yaml.safe_dump(du_lieu_cfg), encoding="utf-8")
+
+    lenh = [sys.executable, str(goc / "chay.py"), "--giai-doan", "lam-sach",
+            "--cau-hinh", "test.yaml"]
+    ket_qua = subprocess.run(lenh, cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert ket_qua.returncode == 0, ket_qua.stderr
+    assert ket_qua.stdout.strip() == "[xong] lam-sach"
+    for khoa in ("tep_openaq_sach", "tep_waqi_sach", "tep_khoa_lech",
+                 "tep_gio_hop_nhat", "tep_ngay_sach"):
+        assert (tmp_path / du_lieu_cfg["duong_dan"][khoa]).is_file()
+    nhat_ky = tmp_path / du_lieu_cfg["duong_dan"]["nhat_ky"]
+    assert "Da ghi" in nhat_ky.read_text(encoding="utf-8")
+
+    (raw / "waqi_mau.csv").unlink()
+    that_bai = subprocess.run(lenh, cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert that_bai.returncode != 0
+    assert "*.csv" in that_bai.stderr
+    assert "Traceback" not in that_bai.stderr
