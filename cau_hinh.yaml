@@ -81,6 +81,7 @@ phan_tich:
   phan_vi_gio_yeu: 0.25
   phan_vi_gio_manh: 0.75
   so_ngay_moi_nhom_toi_thieu: 4
+  phan_vi_delta_lon: 0.75
   do_nhay:
     so_gio_thay_the: 20
     phan_vi_gio_yeu_thay_the: 0.3333333333
@@ -88,4 +89,15 @@ phan_tich:
 
 bieu_do:
   dpi: 150
-  kich_thuoc_mac_dinh: [10, 6]
+  kich_thuoc: [12, 9]
+
+du_bao:
+  window: 7
+  variance: 0.95
+  trees: 55
+  epochs: 65
+  mlp_iter: 240
+  train_start: "2020-01-01"
+  train_end: "2022-12-31"
+  validation: ["2023-01-01", "2023-12-31"]
+  test: ["2024-01-01", "2024-12-31"]
