@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from .cau_hinh import CauHinh
-from .lop_co_so import CotToanThieuError, DuLieuRongError, ThieuCotError
+from .lop_co_so import CotToanThieuError, DuLieuRongError, LoiPM25Error, ThieuCotError
 
 nhat_ky = logging.getLogger(__name__)
 
@@ -95,38 +95,22 @@ class BoLamSach:
             raise DuLieuRongError("Bang du lieu dau vao dang rong (0 dong).")
 
         tap_cot = set(df.columns)
-        co_dau_hieu_oaq = "thoi_gian_utc" in tap_cot or "pm25" in tap_cot
-        co_dau_hieu_waqi = "Specie" in tap_cot or "Date" in tap_cot
+        if "Specie" in tap_cot or "Date" in tap_cot:
+            loai, cot_bat_buoc = "waqi", BoLamSach.COT_WAQI
+            cot_trong_yeu = ("Date", "Specie", "median")
+        elif "thoi_gian_utc" in tap_cot or "pm25" in tap_cot:
+            loai, cot_bat_buoc = "openaq", BoLamSach.COT_OPENAQ
+            cot_trong_yeu = ("thoi_gian_utc", "pm25")
+        else:
+            raise ThieuCotError("Bang khong khop luoc do cot cua OpenAQ hay WAQI.")
 
-        if co_dau_hieu_oaq and not co_dau_hieu_waqi:
-            thieu = [c for c in BoLamSach.COT_OPENAQ if c not in tap_cot]
-            if thieu:
-                raise ThieuCotError(f"Bang OpenAQ thieu cot bat buoc: {thieu}.")
-            for cot in ("thoi_gian_utc", "pm25"):
-                if df[cot].isna().all() or (
-                    df[cot].astype(str).str.strip() == ""
-                ).all():
-                    raise CotToanThieuError(
-                        f"Cot bat buoc '{cot}' toan gia tri thieu."
-                    )
-            return "openaq"
-
-        if co_dau_hieu_waqi:
-            thieu = [c for c in BoLamSach.COT_WAQI if c not in tap_cot]
-            if thieu:
-                raise ThieuCotError(f"Bang WAQI thieu cot bat buoc: {thieu}.")
-            for cot in ("Date", "Specie", "median"):
-                if df[cot].isna().all() or (
-                    df[cot].astype(str).str.strip() == ""
-                ).all():
-                    raise CotToanThieuError(
-                        f"Cot bat buoc '{cot}' toan gia tri thieu."
-                    )
-            return "waqi"
-
-        raise ThieuCotError(
-            "Bang khong khop luoc do cot cua OpenAQ hay WAQI."
-        )
+        thieu = [cot for cot in cot_bat_buoc if cot not in tap_cot]
+        if thieu:
+            raise ThieuCotError(f"Bang {loai} thieu cot bat buoc: {thieu}.")
+        for cot in cot_trong_yeu:
+            if BoLamSach._la_thieu(df[cot]).all():
+                raise CotToanThieuError(f"Cot bat buoc '{cot}' toan gia tri thieu.")
+        return loai
 
     @staticmethod
     def _la_thieu(s: pd.Series) -> pd.Series:
@@ -136,7 +120,7 @@ class BoLamSach:
             ket_qua = ket_qua | (s.fillna("").astype(str).str.strip() == "")
         return ket_qua
 
-    def _lam_sach_openaq(self, df: pd.DataFrame) -> pd.DataFrame:
+    def _lam_sach_openaq(self, df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
         """Lam sach bang theo gio cua OpenAQ ma khong sua bang goc."""
         bang = df.copy(deep=True)
         pm25_min = 0.0
@@ -152,22 +136,30 @@ class BoLamSach:
 
         moc_gio = pd.to_datetime(bang["thoi_gian_utc"], utc=True, errors="coerce")
         gia_tri = pd.to_numeric(bang["pm25"], errors="coerce")
-        don_vi = (
-            bang["don_vi"]
-            .astype("string")
-            .str.strip()
-            .replace(self.quy_tac_don_vi)
-        )
-        co_loi = bang["co_loi"].fillna(False).astype(bool)
+        don_vi_goc = bang["don_vi"].astype("string")
+        don_vi = don_vi_goc.str.strip().replace(self.quy_tac_don_vi)
 
-        hop_le = (
-            moc_gio.notna()
-            & gia_tri.notna()
-            & (gia_tri >= pm25_min)
-            & (don_vi == don_vi_chuan)
-        )
+        co_chu = bang["co_loi"].astype("string").str.strip().str.lower()
+        co_da_doc = co_chu.map({
+            "true": True, "1": True, "1.0": True,
+            "false": False, "0": False, "0.0": False,
+        })
+        co_sai = co_da_doc.isna() & ~self._la_thieu(bang["co_loi"])
+        co_loi = co_da_doc.eq(True)
+
+        gio_hop_le = moc_gio.notna()
+        pm25_hop_le = gia_tri.notna() & (gia_tri >= pm25_min)
         if loai_co:
-            hop_le = hop_le & (~co_loi)
+            pm25_hop_le = pm25_hop_le & ~co_loi
+        don_vi_hop_le = don_vi.eq(don_vi_chuan).fillna(False)
+        hop_le = gio_hop_le & pm25_hop_le & don_vi_hop_le & ~co_sai
+
+        # Dem theo quy tac loc. Gia tri thieu da duoc dem rieng.
+        sai_gio = ~gio_hop_le & ~self._la_thieu(bang["thoi_gian_utc"])
+        sai_pm25 = ~pm25_hop_le & ~self._la_thieu(bang["pm25"])
+        sai_don_vi = ~don_vi_hop_le & ~self._la_thieu(bang["don_vi"])
+        kieu_sai = int(sai_gio.sum() + sai_pm25.sum() + sai_don_vi.sum() + co_sai.sum())
+        danh_muc = int((don_vi_goc.ne(don_vi) & hop_le).sum())
 
         bang = bang.loc[hop_le].copy()
         bang["thoi_gian_utc"] = moc_gio.loc[hop_le].dt.strftime(
@@ -178,32 +170,47 @@ class BoLamSach:
         bang["co_loi"] = co_loi.loc[hop_le].astype(bool)
 
         bang = bang.sort_values("thoi_gian_utc", kind="mergesort")
+        truoc_khu_trung = len(bang)
         bang = bang.drop_duplicates(subset=["thoi_gian_utc"], keep="first")
-        return bang.reset_index(drop=True)
+        thong_ke = {
+            "gia_tri_thieu": self._dem_o_thieu(df, self.COT_OPENAQ),
+            "ban_ghi_trung": truoc_khu_trung - len(bang),
+            "kieu_sai": kieu_sai,
+            "danh_muc_chuan_hoa": danh_muc,
+        }
+        return bang.reset_index(drop=True), thong_ke
 
-    def _lam_sach_waqi(self, df: pd.DataFrame) -> pd.DataFrame:
+    def _dem_o_thieu(self, bang: pd.DataFrame, cac_cot: tuple[str, ...]) -> int:
+        """Dem cac o thieu trong nhom cot duoc kiem tra."""
+        return sum(int(self._la_thieu(bang[cot]).sum()) for cot in cac_cot)
+
+    def _lam_sach_waqi(self, df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
         """Lam sach bang theo ngay cua WAQI ma khong sua bang goc."""
         bang = df.copy(deep=True)
         ngay = pd.to_datetime(
             bang["Date"], format="mixed", errors="coerce"
         )
-        specie_goc = bang["Specie"].astype("string").str.strip().str.lower()
-        specie_chuan = specie_goc.replace(self.quy_tac_specie)
+        specie_goc = bang["Specie"].astype("string")
+        specie_chuan = specie_goc.str.strip().str.lower().replace(self.quy_tac_specie)
 
-        cot_so_ep: dict[str, pd.Series] = {}
+        ngay_hop_le = ngay.notna()
+        specie_hop_le = ~self._la_thieu(bang["Specie"])
+        sai_ngay = ~ngay_hop_le & ~self._la_thieu(bang["Date"])
+        kieu_sai = int(sai_ngay.sum())
+
+        cot_so_ep = {}
+        so_hop_le = pd.Series(True, index=bang.index)
         for cot in self.COT_SO_WAQI:
-            cot_so_ep[cot] = pd.to_numeric(bang[cot], errors="coerce")
+            so = pd.to_numeric(bang[cot], errors="coerce")
+            cot_so_ep[cot] = so
+            cot_hop_le = so.notna()
+            if cot == "count":
+                cot_hop_le = cot_hop_le & (so > 0)
+            so_hop_le = so_hop_le & cot_hop_le
+            kieu_sai += int((~cot_hop_le & ~self._la_thieu(bang[cot])).sum())
 
-        hop_le = (
-            ngay.notna()
-            & (~self._la_thieu(bang["Specie"]))
-            & cot_so_ep["count"].notna()
-            & (cot_so_ep["count"] > 0)
-            & cot_so_ep["median"].notna()
-        )
-        for cot in ("min", "max", "variance"):
-            hop_le = hop_le & cot_so_ep[cot].notna()
-
+        hop_le = ngay_hop_le & specie_hop_le & so_hop_le
+        danh_muc = int((specie_goc.ne(specie_chuan) & hop_le).sum())
         bang = bang.loc[hop_le].copy()
         bang["Date"] = ngay.loc[hop_le].dt.strftime("%Y-%m-%d")
         bang["Country"] = (
@@ -214,15 +221,27 @@ class BoLamSach:
         for cot in self.COT_SO_WAQI:
             bang[cot] = cot_so_ep[cot].loc[hop_le].astype("float64")
 
+        khoa_trung = ["Date", "Country", "City", "Specie"]
         bang = bang.sort_values(
-            by=["Date", "Country", "City", "Specie", "count"],
+            by=khoa_trung + ["count"],
             ascending=[True, True, True, True, False],
             kind="mergesort",
         )
-        bang = bang.drop_duplicates(
-            subset=["Date", "Country", "City", "Specie"], keep="first"
-        )
-        return bang.reset_index(drop=True)
+        truoc_khu_trung = len(bang)
+        bang = bang.drop_duplicates(subset=khoa_trung, keep="first")
+        thong_ke = {
+            "gia_tri_thieu": self._dem_o_thieu(df, self.COT_WAQI),
+            "ban_ghi_trung": truoc_khu_trung - len(bang),
+            "kieu_sai": kieu_sai,
+            "danh_muc_chuan_hoa": danh_muc,
+        }
+        return bang.reset_index(drop=True), thong_ke
+
+    def _xu_ly(self, df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+        """Chon quy tac theo nguon va tra ca bang sach lan thong ke."""
+        if self._xac_dinh_loai_bang(df) == "openaq":
+            return self._lam_sach_openaq(df)
+        return self._lam_sach_waqi(df)
 
     def thuc_hien(self, df: pd.DataFrame) -> pd.DataFrame:
         """Lam sach bang du lieu dau vao va tra ve bang moi.
@@ -238,10 +257,8 @@ class BoLamSach:
             ThieuCotError: khi df thieu cot bat buoc.
             CotToanThieuError: khi cot trong yeu toan gia tri thieu.
         """
-        loai = self._xac_dinh_loai_bang(df)
-        if loai == "openaq":
-            return self._lam_sach_openaq(df)
-        return self._lam_sach_waqi(df)
+        bang_sach, _ = self._xu_ly(df)
+        return bang_sach
 
     def thong_ke(
         self, truoc: pd.DataFrame, sau: pd.DataFrame
@@ -253,83 +270,22 @@ class BoLamSach:
             sau: bang du lieu sau khi lam sach.
 
         Tra ve:
-            Tu dien co dung 4 khoa: gia_tri_thieu, ban_ghi_trung,
-            kieu_sai, danh_muc_chuan_hoa.
+            Bon bo dem: o thieu trong cac cot kiem tra, dong bi khu trung,
+            gia tri sai quy tac loc, va o danh muc da chuan hoa truoc khu trung.
 
         Ngoai le:
             DuLieuRongError: khi bang truoc rong.
             ThieuCotError: khi bang truoc thieu cot bat buoc.
             CotToanThieuError: khi cot trong yeu toan gia tri thieu.
+            LoiPM25Error: khi so dong cua bang sau khong khop quy tac lam sach.
         """
-        loai = self._xac_dinh_loai_bang(truoc)
-        _ = len(sau)
-
-        if loai == "openaq":
-            cot_xet = self.COT_OPENAQ
-            gia_tri_thieu = sum(
-                int(self._la_thieu(truoc[c]).sum()) for c in cot_xet
+        bang_sach, thong_ke = self._xu_ly(truoc)
+        if len(sau) != len(bang_sach):
+            raise LoiPM25Error(
+                f"Bang sau co {len(sau)} dong, quy tac lam sach cho {len(bang_sach)} dong."
             )
-            moc_gio = pd.to_datetime(
-                truoc["thoi_gian_utc"], utc=True, errors="coerce"
-            )
-            sai_gio = int(
-                (~self._la_thieu(truoc["thoi_gian_utc"]) & moc_gio.isna()).sum()
-            )
-            so_pm = pd.to_numeric(truoc["pm25"], errors="coerce")
-            khong_thieu_pm = ~self._la_thieu(truoc["pm25"])
-            co_loi = truoc["co_loi"].fillna(False).astype(bool)
-            sai_pm = int(
-                (
-                    khong_thieu_pm
-                    & (so_pm.isna() | (so_pm < 0) | co_loi)
-                ).sum()
-            )
-            kieu_sai = sai_gio + sai_pm
-
-            dv_goc = truoc["don_vi"].fillna("").astype(str).str.strip()
-            dv_moi = dv_goc.replace(self.quy_tac_don_vi)
-            danh_muc = int((dv_goc != dv_moi).sum())
-
-            gio_chuan = moc_gio.dropna().dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-            ban_ghi_trung = int(gio_chuan.duplicated().sum())
-        else:
-            cot_xet = self.COT_WAQI
-            gia_tri_thieu = sum(
-                int(self._la_thieu(truoc[c]).sum()) for c in cot_xet
-            )
-            ngay = pd.to_datetime(
-                truoc["Date"], format="mixed", errors="coerce"
-            )
-            sai_ngay = int(
-                (~self._la_thieu(truoc["Date"]) & ngay.isna()).sum()
-            )
-            sai_so = 0
-            for cot in self.COT_SO_WAQI:
-                ep = pd.to_numeric(truoc[cot], errors="coerce")
-                sai_so += int((~self._la_thieu(truoc[cot]) & ep.isna()).sum())
-            kieu_sai = sai_ngay + sai_so
-
-            sp_goc = truoc["Specie"].fillna("").astype(str).str.strip()
-            sp_moi = sp_goc.str.lower().replace(self.quy_tac_specie)
-            danh_muc = int(((sp_goc != "") & (sp_goc != sp_moi)).sum())
-
-            khoa_tam = pd.DataFrame(
-                {
-                    "d": ngay.dt.strftime("%Y-%m-%d"),
-                    "c": truoc["Country"].astype(str).str.strip(),
-                    "ct": truoc["City"].astype(str).str.strip(),
-                    "s": sp_moi,
-                }
-            ).dropna(subset=["d"])
-            khoa_tam = khoa_tam[khoa_tam["s"] != ""]
-            ban_ghi_trung = int(khoa_tam.duplicated().sum())
-
-        return {
-            "gia_tri_thieu": gia_tri_thieu,
-            "ban_ghi_trung": ban_ghi_trung,
-            "kieu_sai": kieu_sai,
-            "danh_muc_chuan_hoa": danh_muc,
-        }
+        nhat_ky.info("Lam sach loai %d dong.", len(truoc) - len(sau))
+        return thong_ke
 
 
 class BoHopNhatDuLieu:
@@ -363,21 +319,47 @@ class BoHopNhatDuLieu:
 
         Ngoai le:
             ThieuCotError: khi bang truyen vao thieu cot can thiet.
+            LoiPM25Error: khi WAQI trung khoa ngay va bien khi tuong.
         """
         cfg_ls = self._cau_hinh["lam_sach"]
         tu_ngay = str(cfg_ls["ngay_bat_dau"])
         den_ngay = str(cfg_ls["ngay_ket_thuc"])
         ds_bien = list(cfg_ls["bien_khi_tuong"])
 
+        for ten_nguon, bang, cot_can in (
+            ("OpenAQ", df_openaq_sach, {"thoi_gian_utc", "pm25"}),
+            ("WAQI", df_waqi_sach, {"Date", "Specie", "median"}),
+        ):
+            cot_thieu = sorted(cot_can - set(bang.columns))
+            if cot_thieu:
+                raise ThieuCotError(f"Bang {ten_nguon} thieu cot: {cot_thieu}.")
+
         oaq = df_openaq_sach.copy()
         oaq["ngay"] = oaq["thoi_gian_utc"].str.slice(0, 10)
         oaq = oaq[(oaq["ngay"] >= tu_ngay) & (oaq["ngay"] <= den_ngay)].copy()
+
+        pm_ngay = (
+            oaq.groupby("ngay", as_index=False)
+            .agg(
+                pm25_trung_binh=("pm25", "mean"),
+                so_gio_hop_le=("pm25", "count"),
+            )
+        )
 
         waqi = df_waqi_sach[
             (df_waqi_sach["Date"] >= tu_ngay)
             & (df_waqi_sach["Date"] <= den_ngay)
             & (df_waqi_sach["Specie"].isin(ds_bien))
         ].copy()
+
+        khoa_waqi = ["Date", "Specie"]
+        trung = waqi.duplicated(subset=khoa_waqi, keep=False)
+        if trung.any():
+            khoa = waqi.loc[trung, khoa_waqi].iloc[0]
+            raise LoiPM25Error(
+                f"WAQI trung khoa Date–Specie: {khoa['Date']}, {khoa['Specie']}. "
+                "Kiem tra du lieu da loc dung thanh pho."
+            )
 
         waqi_rong = waqi.pivot(
             index="Date", columns="Specie", values="median"
@@ -390,26 +372,15 @@ class BoHopNhatDuLieu:
             if ten_cot not in waqi_rong.columns:
                 waqi_rong[ten_cot] = float("nan")
 
+        if "wind_speed" not in waqi_rong.columns:
+            waqi_rong["wind_speed"] = float("nan")
+
         bang_gio = oaq.merge(waqi_rong, on="ngay", how="left")
 
-        pm_ngay = (
-            oaq.groupby("ngay", as_index=False)
-            .agg(
-                pm25_trung_binh=("pm25", "mean"),
-                so_gio_hop_le=("pm25", "count"),
-            )
-        )
-
-        lich_day_du = pd.DataFrame(
-            {
-                "ngay": pd.date_range(tu_ngay, den_ngay, freq="D").strftime(
-                    "%Y-%m-%d"
-                )
-            }
-        )
-        bang_ngay = lich_day_du.merge(pm_ngay, on="ngay", how="left").merge(
-            waqi_rong, on="ngay", how="left"
-        )
+        ngay_lich = pd.date_range(tu_ngay, den_ngay, freq="D").strftime("%Y-%m-%d")
+        lich_day_du = pd.DataFrame({"ngay": ngay_lich})
+        bang_ngay = lich_day_du.merge(pm_ngay, on="ngay", how="left")
+        bang_ngay = bang_ngay.merge(waqi_rong, on="ngay", how="left")
         bang_ngay["so_gio_hop_le"] = (
             bang_ngay["so_gio_hop_le"].fillna(0).astype(int)
         )
@@ -447,6 +418,7 @@ class BoHopNhatDuLieu:
 
         Ngoai le:
             ThieuCotError: khi bang dau vao thieu cot can thiet.
+            LoiPM25Error: khi WAQI trung khoa ngay va bien khi tuong.
         """
         bang_gio, bang_ngay, khoa_lech = self.hop_nhat(
             df_openaq_sach, df_waqi_sach
@@ -459,24 +431,17 @@ class BoHopNhatDuLieu:
             "gio_hop_nhat": Path(dd["tep_gio_hop_nhat"]),
             "ngay_sach": Path(dd["tep_ngay_sach"]),
         }
-        for duong_dan_tep in ket_qua_tep.values():
-            duong_dan_tep.parent.mkdir(parents=True, exist_ok=True)
-
-        df_openaq_sach.to_csv(
-            ket_qua_tep["openaq_sach"], index=False, encoding="utf-8"
-        )
-        df_waqi_sach.to_csv(
-            ket_qua_tep["waqi_sach"], index=False, encoding="utf-8"
-        )
-        khoa_lech.to_csv(
-            ket_qua_tep["khoa_lech"], index=False, encoding="utf-8"
-        )
-        bang_gio.to_csv(
-            ket_qua_tep["gio_hop_nhat"], index=False, encoding="utf-8"
-        )
-        bang_ngay.to_csv(
-            ket_qua_tep["ngay_sach"], index=False, encoding="utf-8"
-        )
+        cac_bang = {
+            "openaq_sach": df_openaq_sach,
+            "waqi_sach": df_waqi_sach,
+            "khoa_lech": khoa_lech,
+            "gio_hop_nhat": bang_gio,
+            "ngay_sach": bang_ngay,
+        }
+        for ten, bang in cac_bang.items():
+            tep = ket_qua_tep[ten]
+            tep.parent.mkdir(parents=True, exist_ok=True)
+            bang.to_csv(tep, index=False, encoding="utf-8")
         return ket_qua_tep
 
 
@@ -514,46 +479,6 @@ def thong_ke_lam_sach(
         DuLieuRongError: khi bang truoc rong.
         ThieuCotError: khi bang truoc thieu cot bat buoc.
         CotToanThieuError: khi cot trong yeu toan gia tri thieu.
+        LoiPM25Error: khi so dong cua bang sau khong khop quy tac lam sach.
     """
     return BoLamSach().thong_ke(truoc, sau)
-
-
-def _chay_cli() -> int:
-    """Chay doc lap khau lam sach va xuat bang ngay.csv ban giao."""
-    import argparse
-    from .lop_co_so import LoiPM25Error
-    from .nap import NapOpenAQ, NapWAQI
-
-    bo_phan_tich = argparse.ArgumentParser(
-        description="Lam sach va hop nhat du lieu OpenAQ - WAQI."
-    )
-    bo_phan_tich.add_argument(
-        "--cau-hinh",
-        default="cau_hinh.yaml",
-        help="Duong dan toi tep cau hinh YAML.",
-    )
-    tham_so = bo_phan_tich.parse_args()
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(message)s",
-    )
-
-    try:
-        cfg = CauHinh.tu_tep(tham_so.cau_hinh)
-        thu_muc_raw = cfg["duong_dan"]["thu_muc_raw"]
-        oaq_tho = NapOpenAQ(thu_muc_raw, cau_hinh=cfg).doc()
-        waqi_tho = NapWAQI(thu_muc_raw, cau_hinh=cfg).doc()
-        bo_ls = BoLamSach(cfg)
-        oaq_sach = bo_ls.thuc_hien(oaq_tho)
-        waqi_sach = bo_ls.thuc_hien(waqi_tho)
-        BoHopNhatDuLieu(cfg).luu_ket_qua(oaq_sach, waqi_sach)
-    except LoiPM25Error as loi:
-        logging.error("That bai: %s", loi)
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    import sys
-
-    sys.exit(_chay_cli())
