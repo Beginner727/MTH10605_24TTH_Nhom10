@@ -44,6 +44,12 @@ def cau_hinh_mau() -> CauHinh:
             "phan_vi_gio_yeu": 0.25,
             "phan_vi_gio_manh": 0.75,
             "so_ngay_moi_nhom_toi_thieu": 4,
+            "phan_vi_delta_lon": 0.75,
+            "do_nhay": {
+                "so_gio_thay_the": 20,
+                "phan_vi_gio_yeu_thay_the": 1 / 3,
+                "phan_vi_gio_manh_thay_the": 2 / 3,
+            },
         },
         "bieu_do": {
             "dpi": 150,
@@ -112,10 +118,14 @@ def test_ve_bieu_do_tao_du_tep(
     thu_muc = tmp_path / "hinh"
     ket_qua = ve_bieu_do(du_lieu_mau, thu_muc)
     assert isinstance(ket_qua, list)
+    assert len(ket_qua) == 6
     assert {tep.name for tep in ket_qua} == {
         "01_do_phu_du_lieu.png",
         "02_pm25_hai_nhom_gio.png",
         "03_delta_theo_thang.png",
+        "04_phan_bo_delta.png",
+        "05_khi_tuong_thang_lon.png",
+        "06_do_nhay.png",
     }
     for tep in ket_qua:
         assert isinstance(tep, Path)
@@ -176,7 +186,7 @@ def test_bieu_do_khong_co_thang_hop_le(
     bd = BieuDo(df, cau_hinh_mau)
     assert bd.bang["delta"].isna().all()
     ket_qua = bd.ve_tat_ca(tmp_path)
-    assert len(ket_qua) == 3
+    assert len(ket_qua) == 6
     
     assert all(
         tep.exists() and tep.stat().st_size > 0
@@ -227,4 +237,135 @@ def test_bieu_do_dpi_khong_hop_le(
     
     with pytest.raises(LoiCauHinhError, match="dpi"):
         BieuDo(du_lieu_mau, cau_hinh_mau)
+        
+
+def test_ve_phan_bo_delta(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+    tmp_path: Path,
+) -> None:
+    """Kiem tra tao bieu do phan bo delta.
+
+    Tham so:
+        du_lieu_mau: bang du lieu gia lap.
+        cau_hinh_mau: cau hinh kiem thu.
+        tmp_path: thu muc tam cua pytest.
+
+    Tra ve:
+        None.
+
+    Ngoai le:
+        AssertionError: khi bieu do khong duoc tao dung.
+    """
+    bd = BieuDo(du_lieu_mau, cau_hinh_mau)
+    tep = bd.ve_phan_bo_delta(tmp_path)
+    assert isinstance(tep, Path)
+    assert tep.name == "04_phan_bo_delta.png"
+    assert tep.parent == tmp_path
+    assert tep.is_file()
+    assert tep.stat().st_size > 0
     
+
+def test_ve_khi_tuong_thang_lon(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+    tmp_path: Path,
+) -> None:
+    """Kiem tra tao bieu do khi tuong cua cac thang noi bat.
+
+    Tham so:
+        du_lieu_mau: bang du lieu gia lap.
+        cau_hinh_mau: cau hinh kiem thu.
+        tmp_path: thu muc tam cua pytest.
+
+    Tra ve:
+        None.
+
+    Ngoai le:
+        AssertionError: khi bieu do khong duoc tao dung.
+    """
+    bd = BieuDo(du_lieu_mau, cau_hinh_mau)
+    tep = bd.ve_khi_tuong_thang_lon(tmp_path)
+    assert isinstance(tep, Path)
+    assert tep.name == "05_khi_tuong_thang_lon.png"
+    assert tep.parent == tmp_path
+    assert tep.is_file()
+    assert tep.stat().st_size > 0
+    
+    
+def test_ve_do_nhay(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+    tmp_path: Path,
+) -> None:
+    """Kiem tra tao bieu do phan tich do nhay.
+
+    Tham so:
+        du_lieu_mau: bang du lieu gia lap.
+        cau_hinh_mau: cau hinh kiem thu.
+        tmp_path: thu muc tam cua pytest.
+
+    Tra ve:
+        None.
+
+    Ngoai le:
+        AssertionError: khi bieu do khong duoc tao dung.
+    """
+    bd = BieuDo(du_lieu_mau, cau_hinh_mau)
+    tep = bd.ve_do_nhay(tmp_path)
+    assert isinstance(tep, Path)
+    assert tep.name == "06_do_nhay.png"
+    assert tep.parent == tmp_path
+    assert tep.is_file()
+    assert tep.stat().st_size > 0
+    
+    
+def test_ve_khi_tuong_co_bien_toan_thieu(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+    tmp_path: Path,
+) -> None:
+    """Kiem tra ve bieu do khi mot bien khi tuong toan NaN.
+
+    Tham so:
+        du_lieu_mau: bang du lieu gia lap.
+        cau_hinh_mau: cau hinh kiem thu.
+        tmp_path: thu muc tam cua pytest.
+
+    Tra ve:
+        None.
+
+    Ngoai le:
+        AssertionError: khi bieu do khong duoc tao dung.
+    """
+    df = du_lieu_mau.copy()
+    df["pressure"] = float("nan")
+    bd = BieuDo(df, cau_hinh_mau)
+    tep = bd.ve_khi_tuong_thang_lon(tmp_path)
+    assert tep.is_file()
+    assert tep.stat().st_size > 0
+    
+
+@pytest.mark.parametrize("co_du_lieu", [True, False])
+def test_phan_bo_delta_luon_co_nhan_va_chu_giai(
+    du_lieu_mau, cau_hinh_mau, tmp_path, monkeypatch, co_du_lieu,
+) -> None:
+    """Kiem tra nhan va chu giai khi co hoac khong co thang hop le."""
+    df = du_lieu_mau.copy()
+    if not co_du_lieu:
+        df["wind_speed"] = 2.0
+    bd = BieuDo(df, cau_hinh_mau)
+    hinh = []
+
+    def ghi_nhan(fig, thu_muc_ra, ten_tep):
+        hinh.append(fig)
+        return Path(thu_muc_ra) / ten_tep
+
+    monkeypatch.setattr(bd, "_luu_hinh", ghi_nhan)
+    bd.ve_phan_bo_delta(tmp_path)
+    ax = hinh[0].axes[0]
+    assert ax.get_title() == "Distribution of Monthly PM2.5 Differences"
+    assert ax.get_xlabel() == "PM2.5 differences (µg/m³)"
+    assert ax.get_ylabel() == "Frequency (months)"
+    assert ax.get_legend() is not None
+    assert "Zero difference" in ax.get_legend_handles_labels()[1]

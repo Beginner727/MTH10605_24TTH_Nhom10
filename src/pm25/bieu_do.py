@@ -237,14 +237,14 @@ class BieuDo:
             self.bang.loc[duong, "delta"],
             width=20,
             color="steelblue",
-            label="Delta >= 0",
+            label="Δ >= 0",
         )   
         ax.bar(
             self.thang[am],
             self.bang.loc[am, "delta"],
             width=20,
             color="indianred",
-            label="Delta < 0",
+            label="Δ < 0",
         )
         ax.axhline(
             y=0,
@@ -271,7 +271,7 @@ class BieuDo:
                 va="center",
             )
         ax.set_title("Monthly PM2.5 Differences: Low vs. High Wind Speed")
-        ax.set_ylabel("Delta PM2.5 (µg/m³)")
+        ax.set_ylabel("PM2.5 Differences (µg/m³)")
         
         # Giu cau truc thoi gian cho ca cac thang bi loai.
         ax.set_xlim(
@@ -283,6 +283,240 @@ class BieuDo:
         self._dinh_dang_truc_thang(ax)
         
         return self._luu_hinh(fig, thu_muc_ra, "03_delta_theo_thang.png")
+    
+    def ve_phan_bo_delta(
+        self,
+        thu_muc_ra: str | Path,
+    ) -> Path:
+        """Ve phan bo chenh lech PM2.5 cua cac thang hop le.
+        
+        Tham so:  
+            thu_muc_ra: thu muc chua chua bieu do dau ra.
+        
+        Tra ve:
+            Duong dan den tep bieu do phan bo delta.
+
+        Ngoai le:
+            OSError: khi khong the ghi tep bieu do.  
+        """
+        fig = Figure(figsize=self.kich_thuoc)
+        ax = fig.subplots()
+        
+        hop_le = (self.bang["ly_do"].eq("") & self.bang["delta"].notna())
+        delta = self.bang.loc[hop_le, "delta"]
+        if not delta.empty:
+            ax.hist(
+                delta,
+                bins="auto",
+                color="steelblue",
+                edgecolor="black",
+                alpha=0.8,
+                label="Monthly differences",
+            )
+            trung_vi = delta.median()
+            ax.axvline(
+                x=trung_vi,
+                color="darkorange",
+                linestyle="--",
+                linewidth=2,
+                label=f"Overall median: {trung_vi:.2f} µg/m³",
+            )
+        else:
+            ax.text(
+                0.5,
+                0.5,
+                "No valid months",
+                transform=ax.transAxes,
+                ha="center",
+                va="center",
+            )
+        ax.axvline(
+            x=0,
+            color="indianred",
+            linestyle="--",
+            linewidth=1.5,
+            label="Zero difference",
+        )
+        ax.set_title("Distribution of Monthly PM2.5 Differences")
+        ax.set_xlabel("PM2.5 differences (µg/m³)")
+        ax.set_ylabel("Frequency (months)")
+        ax.grid(axis="y", alpha=0.25)
+        ax.legend()
+        
+        return self._luu_hinh(fig, thu_muc_ra, "04_phan_bo_delta.png")
+        
+    def ve_khi_tuong_thang_lon(
+        self,
+        thu_muc_ra: str | Path,
+    ) -> Path:
+        """Ve chenh lech khi tuong cua cac thang noi bat.
+
+        Tham so:
+            thu_muc_ra: thu muc chua bieu do dau ra.
+
+        Tra ve:
+            Duong dan den tep bieu do chenh lech khi tuong.
+
+        Ngoai le:
+            LoiCauHinhError: khi nguong phan vi delta khong hop le.
+            ThieuCotError: khi thieu cot khi tuong bat buoc.
+            LoiPM25Error: khi du lieu khi tuong khong hop le.
+            OSError: khi khong the ghi tep bieu do.
+        """
+        bang = self.pt.thang_chenh_lech_lon()
+        fig = Figure(figsize=self.kich_thuoc, layout="constrained")
+        axes = fig.subplots(3, 1, sharex=True)
+        
+        cac_bien = (
+            ("temperature", "Temperature", "Differences (°C)"),
+            ("humidity", "Relative Humidity", "Differences (pp)"),
+            ("pressure", "Atmospheric Pressure", "Differences (hPa)"),
+        )
+        cot_chenh_lech = "chenh_lech_yeu_tru_manh"
+        cac_thang = sorted(bang["thang"].unique().tolist())
+        vi_tri = list(range(len(cac_thang)))
+        
+        for ax, (bien, tieu_de, nhan_y) in zip(axes, cac_bien):
+            d = (bang.loc[bang["bien"].eq(bien)].set_index("thang").reindex(cac_thang))
+            chenh_lech = d[cot_chenh_lech]
+            duong = chenh_lech.ge(0)
+            am = chenh_lech.lt(0)
+            
+            ax.bar(
+                [i for i, hop_le in zip(vi_tri, duong) if hop_le],
+                chenh_lech.loc[duong],
+                color="steelblue",
+                label="Difference ≥ 0",
+            )
+            ax.bar(
+                [i for i, hop_le in zip(vi_tri, am) if hop_le],
+                chenh_lech.loc[am],
+                color="indianred",
+                label="Difference < 0",
+            )
+            ax.axhline(
+                y=0,
+                color="black",
+                linestyle="--",
+                linewidth=1,
+            )
+            
+            if chenh_lech.dropna().empty:
+                ax.text(
+                    0.5,
+                    0.5,
+                    "No valid data",
+                    transform=ax.transAxes,
+                    ha="center",
+                    va="center",                    
+                )
+            ax.set_title(tieu_de)
+            ax.set_ylabel(nhan_y)
+            ax.grid(axis="y", alpha=0.25)
+        
+        axes[0].legend(loc="best")
+        axes[-1].set_xticks(vi_tri)
+        axes[-1].set_xticklabels(cac_thang, rotation=45, ha="right")
+        axes[-1].set_xlabel("Selected months")
+        
+        fig.suptitle("Meteorological Differences in Selected Months")
+        
+        return self._luu_hinh(fig, thu_muc_ra, "05_khi_tuong_thang_lon.png")
+    
+    def ve_do_nhay(
+        self,
+        thu_muc_ra: str | Path,
+    ) -> Path:
+        """Ve ket qua phan tich do nhay cua bon kich ban.
+
+        Tham so:
+            thu_muc_ra: thu muc chua bieu do dau ra.
+
+        Tra ve:
+            Duong dan den tep bieu do phan tich do nhay.
+
+        Ngoai le:
+            LoiCauHinhError: khi cau hinh do nhay khong hop le.
+            OSError: khi khong the ghi tep bieu do.
+        """
+        bang = self.pt.do_nhay()
+        fig = Figure(figsize=self.kich_thuoc, layout="constrained")
+        ax1, ax2 = fig.subplots(2, 1, sharex=True)
+        
+        ten_kich_ban = {
+            "goc": "Baseline",
+            "doi_gio": "Modified\nhours",
+            "doi_phan_vi": "Modified\nquantiles",
+            "doi_ca_hai": "Combined",
+        }
+        nhan = bang["kich_ban"].map(ten_kich_ban)
+        vi_tri = list(range(len(bang)))
+        mau = ["darkorange" if ten == "goc" else "steelblue" for ten in bang["kich_ban"]]
+        
+        # Bieu do vi tri delta
+        cot1 = ax1.bar(
+            vi_tri,
+            bang["trung_vi_delta"],
+            color=mau,
+            edgecolor="black",
+            label="Median PM2.5 differences",
+        )
+        nhan_delta = [
+            f"{x:.2f}" if pd.notna(x) else ""
+            for x in bang["trung_vi_delta"]
+        ]
+        ax1.bar_label(
+            cot1,
+            labels=nhan_delta,
+            padding=3,
+        )
+        
+        for i, gia_tri in enumerate(bang["trung_vi_delta"]):
+            if pd.isna(gia_tri):
+                ax1.annotate(
+                    "N/A",
+                    xy=(i, 0),
+                    xytext=(0, 5),
+                    textcoords="offset points",
+                    ha="center"
+                )
+        ax1.axhline(
+            y=0,
+            color="black",
+            linestyle="--",
+            linewidth=1,
+        )
+        ax1.set_title("Median PM2.5 Difference by Scenario")
+        ax1.set_ylabel("PM2.5 difference (µg/m³)")
+        ax1.grid(axis="y", alpha=0.25)
+        ax1.margins(y=0.15)
+        ax1.legend()
+        
+        # Bieu do so thang hop le
+        cot2 = ax2.bar(
+            vi_tri,
+            bang["so_thang_hop_le"],
+            color=mau,
+            edgecolor="black",
+            label="Valid months",
+        )
+        ax2.bar_label(
+            cot2,
+            fmt="%d",
+            padding=3,
+        )
+        ax2.set_title("Data Coverage by Scenario")
+        ax2.set_ylabel("Number of valid months")
+        ax2.set_xlabel("Sensitivity scenarios")
+        ax2.set_xticks(vi_tri)
+        ax2.set_xticklabels(nhan)
+        ax2.grid(axis="y", alpha=0.25)
+        ax2.margins(y=0.15)
+        ax2.legend()
+        
+        fig.suptitle("Sensitivity Analysis of PM2.5 Differences")
+        
+        return self._luu_hinh(fig, thu_muc_ra, "06_do_nhay.png")
     
     def ve_tat_ca(
         self,
@@ -303,6 +537,9 @@ class BieuDo:
             self.ve_do_phu_du_lieu(thu_muc_ra),
             self.ve_pm_hai_nhom_gio(thu_muc_ra),
             self.ve_delta_theo_thang(thu_muc_ra),
+            self.ve_phan_bo_delta(thu_muc_ra),
+            self.ve_khi_tuong_thang_lon(thu_muc_ra),
+            self.ve_do_nhay(thu_muc_ra),
         ]
         
 
