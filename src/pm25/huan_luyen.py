@@ -1,4 +1,4 @@
-"""Huấn luyện dự báo ba ngày, xuất kết quả đánh giá và lưu mô hình cho web."""
+"""Huấn luyện dự báo ba ngày, xuất kết quả đánh giá và lưu mô hình cho demo"""
 
 from pathlib import Path
 import joblib
