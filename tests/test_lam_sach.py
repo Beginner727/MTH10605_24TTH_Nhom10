@@ -1,5 +1,6 @@
 """Kiem thu khau lam sach, thong ke bat bien va hop nhat du lieu."""
 
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -211,8 +212,17 @@ def test_chay_lam_sach_tu_hai_nguon_mau(tmp_path: Path) -> None:
     du_lieu_cfg["lam_sach"].update(ngay_bat_dau="2021-01-01", ngay_ket_thuc="2021-01-03")
     raw = tmp_path / "data" / "raw"
     raw.mkdir(parents=True)
+    du_lieu_cfg["tai_du_lieu"] = []
     for tep in ("openaq_mau.json", "waqi_mau.csv"):
-        (raw / tep).write_bytes((THU_MUC_MAU / tep).read_bytes())
+        noi_dung = (THU_MUC_MAU / tep).read_bytes()
+        (raw / tep).write_bytes(noi_dung)
+        du_lieu_cfg["tai_du_lieu"].append({
+            "ten": tep,
+            "link": f"https://drive.google.com/file/d/{Path(tep).stem}/view",
+            "kich_thuoc_byte": len(noi_dung),
+            "sha256": hashlib.sha256(noi_dung).hexdigest(),
+        })
+    (raw / "openaq_khong_co_trong_danh_sach.json").write_text("khong phai JSON")
     (tmp_path / "test.yaml").write_text(yaml.safe_dump(du_lieu_cfg), encoding="utf-8")
 
     lenh = [sys.executable, str(goc / "chay.py"), "--giai-doan", "lam-sach",
@@ -229,5 +239,5 @@ def test_chay_lam_sach_tu_hai_nguon_mau(tmp_path: Path) -> None:
     (raw / "waqi_mau.csv").unlink()
     that_bai = subprocess.run(lenh, cwd=tmp_path, capture_output=True, text=True, check=False)
     assert that_bai.returncode != 0
-    assert "*.csv" in that_bai.stderr
+    assert "waqi_mau.csv (Thieu)" in that_bai.stderr
     assert "Traceback" not in that_bai.stderr
