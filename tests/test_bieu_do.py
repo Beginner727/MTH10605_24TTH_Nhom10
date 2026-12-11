@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from matplotlib.figure import Figure
 
 THU_MUC_SRC = (Path(__file__).resolve().parents[1] / "src")
 
@@ -16,6 +17,7 @@ from pm25.bieu_do import BieuDo, ve_bieu_do
 from pm25.lop_co_so import LoiCauHinhError, ThieuCotError, DuLieuRongError
 
 
+# Chuan bi: cau hinh ve bieu do va du lieu ngay tu tests/du_lieu_mau/.
 @pytest.fixture
 def cau_hinh_mau() -> CauHinh:
     """Tao cau hinh gia lap de kiem thu bieu do."""
@@ -56,6 +58,7 @@ def du_lieu_mau() -> pd.DataFrame:
     return pd.read_csv(duong_dan, parse_dates=["ngay"])
     
 
+# Giai doan xuat hinh: ham ve_bieu_do tao du tam tep PNG trong thu muc chi dinh.
 def test_ve_bieu_do_tao_du_tep(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
@@ -94,7 +97,8 @@ def test_ve_bieu_do_tao_du_tep(
             assert f.read(8) == b"\x89PNG\r\n\x1a\n"
             
             
-def test_bieu_do_khong_sua_df(
+# Kiem tra ve tong the: bao toan dau vao, thang bi loai, cot thieu va DPI.
+def test_ve_tat_ca_khong_sua_df(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -106,7 +110,7 @@ def test_bieu_do_khong_sua_df(
     pd.testing.assert_frame_equal(du_lieu_mau, ban_goc)
     
     
-def test_bieu_do_khong_co_thang_hop_le(
+def test_ve_tat_ca_khong_co_thang_hop_le(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -125,7 +129,7 @@ def test_bieu_do_khong_co_thang_hop_le(
     )
     
     
-def test_bieu_do_cot(
+def test___init___bieu_do_thieu_cot(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
 ) -> None:
@@ -137,7 +141,7 @@ def test_bieu_do_cot(
         BieuDo(df, cau_hinh_mau)
         
 
-def test_bieu_do_dpi_khong_hop_le(
+def test___init___bieu_do_dpi_khong_hop_le(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
 ) -> None:
@@ -148,6 +152,7 @@ def test_bieu_do_dpi_khong_hop_le(
         BieuDo(du_lieu_mau, cau_hinh_mau)
         
 
+# Giao dien cong khai ve_bieu_do: bang rong phat sinh loi va khong tao tep.
 def test_ve_bieu_do_bang_rong(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
@@ -166,7 +171,8 @@ def test_ve_bieu_do_bang_rong(
     assert not list(tmp_path.iterdir())
 
 
-def test_ve_phan_bo_delta(
+# Giai doan ve rieng tung hinh: phan bo delta, khi tuong va do nhay.
+def test_ve_phan_bo_delta_tao_tep_png(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -181,7 +187,7 @@ def test_ve_phan_bo_delta(
     assert tep.stat().st_size > 0
     
 
-def test_ve_khi_tuong_thang_lon(
+def test_ve_khi_tuong_thang_lon_tao_tep_png(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -196,7 +202,7 @@ def test_ve_khi_tuong_thang_lon(
     assert tep.stat().st_size > 0
     
     
-def test_ve_do_nhay(
+def test_ve_do_nhay_tao_tep_png(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -211,7 +217,8 @@ def test_ve_do_nhay(
     assert tep.stat().st_size > 0
     
     
-def test_ve_khi_tuong_co_bien_toan_thieu(
+# Giai doan ve khi tuong: xu ly bien co toan bo gia tri thieu.
+def test_ve_khi_tuong_thang_lon_co_bien_toan_thieu(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -225,9 +232,14 @@ def test_ve_khi_tuong_co_bien_toan_thieu(
     assert tep.stat().st_size > 0
     
 
+# Kiem tra trinh bay phan bo delta: nhan va chu giai khi co/khong co du lieu.
 @pytest.mark.parametrize("co_du_lieu", [True, False])
-def test_phan_bo_delta_luon_co_nhan_va_chu_giai(
-    du_lieu_mau, cau_hinh_mau, tmp_path, monkeypatch, co_du_lieu,
+def test_ve_phan_bo_delta_luon_co_nhan_va_chu_giai(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    co_du_lieu: bool,
 ) -> None:
     """Kiem tra nhan va chu giai khi co hoac khong co thang hop le."""
     df = du_lieu_mau.copy()
@@ -236,7 +248,7 @@ def test_phan_bo_delta_luon_co_nhan_va_chu_giai(
     bd = BieuDo(df, cau_hinh_mau)
     hinh = []
 
-    def ghi_nhan(fig, thu_muc_ra, ten_tep):
+    def ghi_nhan(fig: Figure, thu_muc_ra: str | Path, ten_tep: str) -> Path:
         hinh.append(fig)
         return Path(thu_muc_ra) / ten_tep
 
@@ -250,7 +262,8 @@ def test_phan_bo_delta_luon_co_nhan_va_chu_giai(
     assert "Zero difference" in ax.get_legend_handles_labels()[1]
     
     
-def test_ve_tuong_quan_gio_pm25(
+# Giai doan ve tuong quan va quy luat delta theo thang trong nam.
+def test_ve_tuong_quan_gio_pm25_tao_tep_png(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -265,7 +278,7 @@ def test_ve_tuong_quan_gio_pm25(
     assert tep.stat().st_size > 0
     
     
-def test_ve_delta_theo_thang_trong_nam(
+def test_ve_delta_theo_thang_trong_nam_tao_tep_png(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -280,7 +293,8 @@ def test_ve_delta_theo_thang_trong_nam(
     assert tep.stat().st_size > 0
     
     
-def test_ve_tuong_quan_gio_khong_doi(
+# Ca bien cua bieu do tuong quan: gio khong doi va khong co ngay hop le.
+def test_ve_tuong_quan_gio_pm25_gio_khong_doi(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -294,7 +308,7 @@ def test_ve_tuong_quan_gio_khong_doi(
     assert tep.stat().st_size > 0
     
     
-def test_ve_tuong_quan_khong_co_ngay_hop_le(
+def test_ve_tuong_quan_gio_pm25_khong_co_ngay_hop_le(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
@@ -309,6 +323,7 @@ def test_ve_tuong_quan_khong_co_ngay_hop_le(
     assert tep.stat().st_size > 0
     
     
+# Kiem tra noi dung do nhay: gia tri cot cua ba subplot va nhan N/A.
 def test_ve_do_nhay_noi_dung(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
@@ -335,7 +350,9 @@ def test_ve_do_nhay_noi_dung(
     monkeypatch.setattr(type(bd.pt), "do_nhay", lambda self: bang)
     
     hinh = {}
-    def luu_gia(self, fig, thu_muc_ra, ten_tep):
+    def luu_gia(
+        self: BieuDo, fig: Figure, thu_muc_ra: str | Path, ten_tep: str
+    ) -> Path:
         hinh["fig"] = fig
         return Path(thu_muc_ra) / ten_tep
     

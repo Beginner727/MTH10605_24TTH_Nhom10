@@ -26,6 +26,7 @@ from pm25.phan_tich import (
 )
 
 
+# Chuan bi: cau hinh gia lap va du lieu ngay tu tests/du_lieu_mau/.
 @pytest.fixture
 def cau_hinh_mau() -> CauHinh:
     """Tao cau hinh gia lap day du cac muc cap cao do SV1 quy dinh."""
@@ -59,6 +60,7 @@ def du_lieu_mau() -> pd.DataFrame:
     return pd.read_csv(duong_dan, parse_dates=["ngay"])
 
 
+# Giai doan loc du lieu: chon ngay hop le theo so gio va gia tri do.
 def test_ngay_hop_le_dung_nguong_18_va_loai_thieu(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
@@ -73,6 +75,7 @@ def test_ngay_hop_le_dung_nguong_18_va_loai_thieu(
     assert pd.Timestamp("2021-01-01") in set(ngay["ngay"])
 
 
+# Giai doan phan tich tung thang: phan vi gio, trung vi PM2.5 va ly do loai thang.
 def test_mot_thang_tinh_tay(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
@@ -89,7 +92,7 @@ def test_mot_thang_tinh_tay(
     assert kq["ly_do"] == ""
 
 
-def test_dung_15_ngay_van_hop_le(
+def test_mot_thang_dung_15_ngay_van_hop_le(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra thang co dung 15 ngay van hop le."""
@@ -98,7 +101,7 @@ def test_dung_15_ngay_van_hop_le(
     assert kq["ly_do"] == ""
 
 
-def test_thieu_14_ngay(
+def test_mot_thang_chi_co_14_ngay(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra thang chi co 14 ngay bi loai va delta la NaN."""
@@ -107,7 +110,7 @@ def test_thieu_14_ngay(
     assert np.isnan(kq["delta"])
 
 
-def test_hai_nguong_trung(
+def test_mot_thang_hai_nguong_trung(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra thang bi loai khi hai nguong phan vi gio trung nhau."""
@@ -117,7 +120,7 @@ def test_hai_nguong_trung(
     assert pd.isna(kq["delta"])
 
 
-def test_dong_hang_tai_nguong_duoc_giu(
+def test_mot_thang_dong_hang_tai_nguong_duoc_giu(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra cac ngay co toc do gio bang nguong van duoc giu."""
@@ -129,7 +132,7 @@ def test_dong_hang_tai_nguong_duoc_giu(
     assert kq["ly_do"] == ""
 
 
-def test_nhom_qua_nho(
+def test_mot_thang_nhom_qua_nho(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra thang bi loai khi nhom gio co qua it ngay."""
@@ -148,7 +151,7 @@ def test_nhom_qua_nho(
         (4.0, 3.0, "nguong_khong_hop_le"),
     ],
 )
-def test_ly_do_nguong_bat_thuong(
+def test_ly_do_loai_thang_nguong_bat_thuong(
     q_thap: float, q_cao: float, ket_qua: str, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra ly do loai thang voi cac cap nguong gio bat thuong."""
@@ -158,6 +161,7 @@ def test_ly_do_nguong_bat_thuong(
     )
 
 
+# Giai doan tong hop toan ky: bang thang, cau tra loi va thang khong hop le.
 def test_bang_thang_giu_thang_khong_co_ngay(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
@@ -181,7 +185,7 @@ def test_tra_loi_chi_dung_thang_hop_le(
     assert kq["trung_vi_delta"] == pytest.approx(8)
 
 
-def test_khong_co_thang_hop_le_bao_loi(
+def test_tra_loi_khong_co_thang_hop_le_bao_loi(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra DuLieuRongError khi tra loi ma khong co thang hop le."""
@@ -190,7 +194,8 @@ def test_khong_co_thang_hop_le_bao_loi(
         PhanTich(df, cau_hinh_mau).tra_loi()
 
 
-def test_thieu_cot(
+# Kiem tra dau vao: cot bat buoc, ngay, kieu so, cau hinh va tinh bat bien.
+def test___init___phan_tich_thieu_cot(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra ThieuCotError khi bang dau vao thieu cot wind_speed."""
@@ -198,7 +203,7 @@ def test_thieu_cot(
         PhanTich(du_lieu_mau.drop(columns=["wind_speed"]), cau_hinh_mau)
 
 
-def test_ngay_trung(
+def test___init___phan_tich_ngay_trung(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra LoiPM25Error khi bang du lieu co ngay trung lap."""
@@ -207,7 +212,7 @@ def test_ngay_trung(
         PhanTich(df, cau_hinh_mau)
 
 
-def test_ngay_sai_dinh_dang(
+def test___init___phan_tich_ngay_sai_dinh_dang(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra LoiPM25Error khi cot ngay chua gia tri sai dinh dang."""
@@ -218,7 +223,7 @@ def test_ngay_sai_dinh_dang(
         PhanTich(df, cau_hinh_mau)
 
 
-def test_so_gio_vuot_24(
+def test___init___phan_tich_so_gio_vuot_24(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra LoiPM25Error khi so gio hop le vuot qua 24."""
@@ -228,7 +233,7 @@ def test_so_gio_vuot_24(
         PhanTich(df, cau_hinh_mau)
 
 
-def test_kieu_so_chua_duoc_lam_sach(
+def test___init___phan_tich_kieu_so_chua_duoc_lam_sach(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra LoiPM25Error khi cot wind_speed co kieu chuoi."""
@@ -238,7 +243,7 @@ def test_kieu_so_chua_duoc_lam_sach(
         PhanTich(df, cau_hinh_mau)
 
 
-def test_bang_goc_khong_bi_thay_doi(
+def test_mot_thang_khong_sua_bang_goc(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra phan tich mot thang khong lam thay doi bang du lieu goc."""
@@ -247,7 +252,7 @@ def test_bang_goc_khong_bi_thay_doi(
     pd.testing.assert_frame_equal(du_lieu_mau, ban_sao)
 
 
-def test_tham_so_sai_bao_loi_cau_hinh(
+def test___init___phan_tich_tham_so_sai_bao_loi_cau_hinh(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
     """Kiem tra LoiCauHinhError khi thu tu hai phan vi gio khong hop le."""
@@ -256,6 +261,7 @@ def test_tham_so_sai_bao_loi_cau_hinh(
         PhanTich(du_lieu_mau, cau_hinh_mau)
 
 
+# Giai doan tong hop theo nhom: nhom nam/thang va cot nhom khong ton tai.
 def test_theo_nhom_theo_nam_thang(
     du_lieu_mau: pd.DataFrame, cau_hinh_mau: CauHinh
 ) -> None:
@@ -274,6 +280,7 @@ def test_theo_nhom_cot_khong_ton_tai(
         PhanTich(du_lieu_mau, cau_hinh_mau).theo_nhom(["cot_la"])
 
 
+# Giao dien cong khai tong_hop: truong hop thuong va ca bien theo muc 5.5.
 def test_tong_hop_truong_hop_thuong(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
@@ -307,9 +314,10 @@ def test_tong_hop_thieu_cot_nhom(
         tong_hop(du_lieu_mau, ["cot_la"])
 
     
+# Giao dien cong khai tra_loi_cau_hoi: truong hop thuong va ca bien theo muc 5.5.
 def test_tra_loi_cau_hoi_truong_hop_thuong(
     du_lieu_mau: pd.DataFrame,
-    cau_hinh_mau,
+    cau_hinh_mau: CauHinh,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Kiem tra tra_loi_cau_hoi tra ve ket qua toan ky va thong ke thang."""
@@ -341,6 +349,7 @@ def test_tra_loi_cau_hoi_toan_gio_thieu(
         tra_loi_cau_hoi(df)
 
 
+# Giai doan phan nhom ngay: gio yeu, trung gian, gio manh va thang bi loai.
 def test_phan_nhom_ngay_co_du_ba_nhom(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
@@ -394,6 +403,7 @@ def test_phan_nhom_ngay_khong_sua_dataframe_goc(
     pd.testing.assert_frame_equal(du_lieu_mau, ban_sao)
 
 
+# Chuan bi du lieu cho giai doan so sanh khi tuong giua hai nhom gio.
 @pytest.fixture
 def du_lieu_khi_tuong(
     du_lieu_mau: pd.DataFrame,
@@ -406,9 +416,10 @@ def du_lieu_khi_tuong(
     return df
 
 
+# Giai doan so sanh khi tuong: trung vi, du lieu thieu va tinh bat bien.
 def test_khi_tuong_nhom_tinh_trung_vi(
-    du_lieu_khi_tuong,
-    cau_hinh_mau,
+    du_lieu_khi_tuong: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
 ) -> None:
     """Kiem tra trung vi va chenh lech khi tuong giua hai nhom gio."""
     pt = PhanTich(du_lieu_khi_tuong, cau_hinh_mau,)
@@ -430,8 +441,8 @@ def test_khi_tuong_nhom_tinh_trung_vi(
     
 
 def test_khi_tuong_nhom_toan_nan(
-    du_lieu_khi_tuong,
-    cau_hinh_mau,
+    du_lieu_khi_tuong: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
 ) -> None:    
     """Kiem tra so mau bang 0 va chenh lech la NaN khi ap suat thieu toan bo."""
     df = du_lieu_khi_tuong.copy()
@@ -444,8 +455,8 @@ def test_khi_tuong_nhom_toan_nan(
     
 
 def test_khi_tuong_nhom_thieu_mot_phan(
-    du_lieu_khi_tuong,
-    cau_hinh_mau,
+    du_lieu_khi_tuong: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
 ) -> None:
     """Kiem tra bo qua ngay thieu nhiet do khi dem mau va tinh trung vi."""
     df = du_lieu_khi_tuong.copy()
@@ -461,8 +472,8 @@ def test_khi_tuong_nhom_thieu_mot_phan(
     
     
 def test_khi_tuong_nhom_thieu_cot(
-    du_lieu_khi_tuong,
-    cau_hinh_mau,
+    du_lieu_khi_tuong: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
 ) -> None:
     """Kiem tra ThieuCotError khi bang khi tuong thieu cot humidity."""
     df = du_lieu_khi_tuong.drop(columns="humidity")
@@ -470,9 +481,9 @@ def test_khi_tuong_nhom_thieu_cot(
         PhanTich(df, cau_hinh_mau).khi_tuong_nhom()
 
 
-def test_khi_nhom_sai_kieu(
-    du_lieu_khi_tuong,
-    cau_hinh_mau,
+def test_khi_tuong_nhom_sai_kieu(
+    du_lieu_khi_tuong: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
 ) -> None:
     """Kiem tra LoiPM25Error khi cot temperature co kieu chuoi."""
     df = du_lieu_khi_tuong.copy()
@@ -482,8 +493,8 @@ def test_khi_nhom_sai_kieu(
         
         
 def test_khi_tuong_nhom_thang_bi_loai(
-    du_lieu_khi_tuong,
-    cau_hinh_mau,
+    du_lieu_khi_tuong: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
 ) -> None:
     """Kiem tra bang khi tuong rong va giu cot ket qua khi thang bi loai."""
     # Chi con 14 ngay, khong du 15 ngay
@@ -494,8 +505,8 @@ def test_khi_tuong_nhom_thang_bi_loai(
 
 
 def test_khi_tuong_nhom_khong_sua_df(
-    du_lieu_khi_tuong,
-    cau_hinh_mau,
+    du_lieu_khi_tuong: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
 ) -> None:
     """Kiem tra phan tich khi tuong khong lam thay doi DataFrame goc."""
     ban_goc = du_lieu_khi_tuong.copy(deep=True)
@@ -505,45 +516,30 @@ def test_khi_tuong_nhom_khong_sua_df(
     pd.testing.assert_frame_equal(du_lieu_khi_tuong, ban_goc,)
     
 
+# Chuan bi cau hinh va du lieu bon thang voi delta biet truoc.
 @pytest.fixture
-def cau_hinh_noi_bat(cau_hinh_mau) -> CauHinh:
+def cau_hinh_noi_bat(cau_hinh_mau: CauHinh) -> CauHinh:
     """Tao cau hinh kiem thu cac thang co chenh lech lon."""
     cau_hinh_mau["lam_sach"]["ngay_ket_thuc"] = ("2021-04-30")
     cau_hinh_mau["phan_tich"]["phan_vi_delta_lon"] = 0.75
     return cau_hinh_mau
 
 
-def du_lieu_bon_thang(deltas: list[float]) -> pd.DataFrame:
-    """Tao du lieu theo thang voi cac gia tri delta biet truoc."""
-    dong = []
-    for thang, delta in enumerate(deltas, start=1):
-        ngay_thang = pd.date_range(
-            f"2021-{thang:-2d}-01",
-            periods=16,
-        )
-        for i, ngay in enumerate(ngay_thang):
-            if i < 4:
-                pm = 100 + delta / 2
-            elif i >= 12:
-                pm = 100 - delta / 2
-            else:
-                pm = 100
-                
-            dong.append({
-                "ngay": ngay,
-                "so_gio_hop_le": 24,
-                "pm25_trung_binh": pm,
-                "wind_speed": float(i),
-                "temperature": (10.0 if i < 4 else 20.0),
-                "humidity": (80.0 if i < 4 else 60.0),
-                "pressure": (1010.0 if i < 4 else 1014.0),
-            })
-    return pd.DataFrame(dong)
+def du_lieu_bon_thang(kich_ban: str) -> pd.DataFrame:
+    """Doc du lieu bon thang cua kich ban tu tep mau CSV."""
+    duong_dan = Path(__file__).resolve().parent / "du_lieu_mau" / "bon_thang_mau.csv"
+    bang = pd.read_csv(duong_dan, parse_dates=["ngay"])
+    return (
+        bang.loc[bang["kich_ban"].eq(kich_ban)]
+        .drop(columns="kich_ban")
+        .reset_index(drop=True)
+    )
 
 
-def test_thang_lon_chon_dung_phan_vi(cau_hinh_noi_bat) -> None:
+# Giai doan chon thang noi bat: phan vi |delta|, delta am va thang khong hop le.
+def test_thang_chenh_lech_lon_chon_dung_phan_vi(cau_hinh_noi_bat: CauHinh) -> None:
     """Kiem tra chon thang co tri tuyet doi delta dat phan vi 75% va ghep khi tuong."""
-    df = du_lieu_bon_thang([10, 20, 30, 40])
+    df = du_lieu_bon_thang("phan_vi")
     pt = PhanTich(df, cau_hinh_noi_bat)
     bang = pt.thang_chenh_lech_lon()
     
@@ -555,9 +551,9 @@ def test_thang_lon_chon_dung_phan_vi(cau_hinh_noi_bat) -> None:
     assert nhiet["chenh_lech_yeu_tru_manh"] == pytest.approx(-10)
     
 
-def test_thang_lon_chon_delta_am(cau_hinh_noi_bat) -> None:
+def test_thang_chenh_lech_lon_chon_delta_am(cau_hinh_noi_bat: CauHinh) -> None:
     """Kiem tra thang co delta am nhung tri tuyet doi lon van duoc chon."""
-    df = du_lieu_bon_thang([-60, 20, 30, 40])
+    df = du_lieu_bon_thang("delta_am")
     bang = PhanTich(df, cau_hinh_noi_bat).thang_chenh_lech_lon()
     
     assert set(bang["thang"]) == {"2021-01"}
@@ -565,9 +561,9 @@ def test_thang_lon_chon_delta_am(cau_hinh_noi_bat) -> None:
     assert bang["delta_tuyet_doi"].iloc[0] == pytest.approx(60)   
     
 
-def test_thang_lon_bo_thang_khong_hop_le(cau_hinh_noi_bat) -> None:
+def test_thang_chenh_lech_lon_bo_thang_khong_hop_le(cau_hinh_noi_bat: CauHinh) -> None:
     """Kiem tra loai thang khong hop le truoc khi tinh phan vi tri tuyet doi delta."""
-    df = du_lieu_bon_thang([100, 20, 30, 40])
+    df = du_lieu_bon_thang("thang_khong_hop_le")
     
     # Thang 01 chi con 14 ngay
     df = df.loc[
@@ -580,9 +576,9 @@ def test_thang_lon_bo_thang_khong_hop_le(cau_hinh_noi_bat) -> None:
     assert bang["nguong_delta_tuyet_doi"].iloc[0] == pytest.approx(35)
 
 
-def test_thang_lon_khong_co_thang_hop_le(
-    du_lieu_mau,
-    cau_hinh_noi_bat,
+def test_thang_chenh_lech_lon_khong_co_thang_hop_le(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_noi_bat: CauHinh,
 ) -> None:
     """Kiem tra bang thang chenh lech lon rong va giu cac cot can thiet khi khong co thang hop le."""
     df = du_lieu_mau.copy()
@@ -595,6 +591,7 @@ def test_thang_lon_khong_co_thang_hop_le(
     assert "bien" in bang.columns
 
 
+# Chuan bi cac nguong thay the cho giai doan phan tich do nhay.
 @pytest.fixture
 def cau_hinh_do_nhay(
     cau_hinh_mau: CauHinh,
@@ -608,6 +605,7 @@ def cau_hinh_do_nhay(
     return cau_hinh_mau
 
 
+# Giai doan phan tich do nhay: bon kich ban, mat thang va bao toan dau vao.
 def test_do_nhay_co_du_bon_kich_ban(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_do_nhay: CauHinh,
