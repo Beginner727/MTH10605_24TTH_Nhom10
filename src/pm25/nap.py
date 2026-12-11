@@ -1,26 +1,112 @@
-"""Cac lop nap du lieu tu OpenAQ (REST API + JSON) va WAQI (CSV)."""
+"""Chuan bi bo du lieu tu Drive va doc OpenAQ (JSON), WAQI (CSV) cuc bo."""
 
+import hashlib
 import json
-import logging
-import os
-import time
+import re
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
 
 import pandas as pd
-import requests
 
 from .cau_hinh import CauHinh
 from .lop_co_so import (
     LoiCauHinhError,
-    LoiGoiApiError,
     LoiNapDuLieuError,
     NguonDuLieu,
     ThieuCotError,
 )
 
-nhat_ky = logging.getLogger(__name__)
+TRANG_THAI_DAT = "Dat"
+
+
+def _danh_sach_tep(cau_hinh: CauHinh) -> dict[Path, dict[str, Any]]:
+    """Doc danh sach tep chuan truoc khi kiem tra hoac ghi tep."""
+    thu_muc_raw = Path(cau_hinh["duong_dan"]["thu_muc_raw"])
+    danh_sach = cau_hinh["tai_du_lieu"]
+    if not isinstance(danh_sach, list) or not danh_sach:
+        raise LoiCauHinhError("Muc 'tai_du_lieu' phai la danh sach tep khong rong.")
+
+    ket_qua = {}
+    for muc in danh_sach:
+        if not isinstance(muc, dict):
+            raise LoiCauHinhError("Moi muc 'tai_du_lieu' phai mo ta mot tep.")
+        ten = muc.get("ten")
+        if (
+            not isinstance(ten, str)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]+\.(json|csv)", ten)
+        ):
+            raise LoiCauHinhError(f"Ten tep JSON/CSV khong hop le: {ten!r}.")
+        tep = thu_muc_raw / ten
+        if tep in ket_qua:
+            raise LoiCauHinhError(f"Trung ten tep trong danh sach: '{ten}'.")
+        link = muc.get("link")
+        if not isinstance(link, str) or not re.fullmatch(
+            r"https://drive\.google\.com/file/d/[A-Za-z0-9_-]+/view", link
+        ):
+            raise LoiCauHinhError(f"Link Drive khong hop le cho '{ten}'.")
+        kich_thuoc = muc.get("kich_thuoc_byte")
+        if type(kich_thuoc) is not int or kich_thuoc <= 0:
+            raise LoiCauHinhError(f"Kich thuoc byte khong hop le cho '{ten}'.")
+        sha256 = muc.get("sha256")
+        if not isinstance(sha256, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", sha256):
+            raise LoiCauHinhError(f"SHA-256 khong hop le cho '{ten}'.")
+        ket_qua[tep] = muc
+    return ket_qua
+
+
+def _trang_thai_tep(tep: Path, muc: dict[str, Any]) -> str:
+    """Kiem tra kich thuoc, sau do doc tung khoi de doi chieu SHA-256."""
+    try:
+        if tep.is_symlink() or (tep.exists() and not tep.is_file()):
+            return "Khong phai tep thong thuong"
+        if not tep.exists():
+            return "Thieu"
+        kich_thuoc = tep.stat().st_size
+        if kich_thuoc != muc["kich_thuoc_byte"]:
+            return f"Sai kich thuoc ({kich_thuoc} byte)"
+        bam = hashlib.sha256()
+        with tep.open("rb") as f:
+            for khoi in iter(lambda: f.read(1024 * 1024), b""):
+                bam.update(khoi)
+        if bam.hexdigest() != muc["sha256"].lower():
+            return "Sai SHA-256"
+    except OSError as loi:
+        return f"Loi doc tep: {loi}"
+    return TRANG_THAI_DAT
+
+
+def kiem_tra_du_lieu_tho(cau_hinh: CauHinh) -> dict[Path, str]:
+    """Tra trang thai tung tep trong danh sach chuan. Chi doc data/raw."""
+    return {
+        tep: _trang_thai_tep(tep, muc)
+        for tep, muc in _danh_sach_tep(cau_hinh).items()
+    }
+
+
+def tai_du_lieu_tu_drive(cau_hinh: CauHinh) -> dict[Path, str]:
+    """Tai tep thieu hoac sai truc tiep vao data/raw va xac minh sau khi tai."""
+    from gdown import DownloadError, download
+    from requests import RequestException
+
+    danh_sach = _danh_sach_tep(cau_hinh)
+    ket_qua = {}
+    for tep, muc in danh_sach.items():
+        trang_thai = _trang_thai_tep(tep, muc)
+        if trang_thai == "Thieu" or trang_thai.startswith("Sai "):
+            try:
+                tep.parent.mkdir(parents=True, exist_ok=True)
+                # Truyen tep dang mo de gdown ghi thang vao ten chinh thuc.
+                with tep.open("wb") as dich:
+                    download(
+                        url=muc["link"], output=dich, quiet=True,
+                        use_cookies=False, timeout=(15, 90),
+                    )
+            except (DownloadError, RequestException, OSError) as loi:
+                trang_thai = f"Tai that bai: {loi}"
+            else:
+                trang_thai = _trang_thai_tep(tep, muc)
+        ket_qua[tep] = trang_thai
+    return ket_qua
 
 
 def _tim_tep(duong_dan: Path, mau_ten: str, dinh_dang: str) -> list[Path]:
@@ -39,18 +125,18 @@ def _tim_tep(duong_dan: Path, mau_ten: str, dinh_dang: str) -> list[Path]:
 
 
 class NapOpenAQ(NguonDuLieu):
-    """Nap du lieu PM2.5 theo gio tu bo dem JSON hoac REST API OpenAQ v3."""
+    """Nap du lieu PM2.5 theo gio tu tep JSON OpenAQ."""
 
     def __init__(
         self,
         duong_dan: str | Path,
         cau_hinh: CauHinh | None = None,
     ) -> None:
-        """Khoi tao bo nap OpenAQ kem doi tuong CauHinh (quan he chua).
+        """Khoi tao bo doc OpenAQ cuc bo.
 
         Tham so:
             duong_dan: duong dan tep JSON hoac thu muc chua cac tep JSON.
-            cau_hinh: doi tuong CauHinh cung cap tham so API.
+            cau_hinh: tham so tuy chon de tuong thich voi loi goi cu.
 
         Tra ve:
             None.
@@ -59,144 +145,6 @@ class NapOpenAQ(NguonDuLieu):
             LoiNapDuLieuError: khi duong_dan rong.
         """
         super().__init__(duong_dan)
-        self._cau_hinh = cau_hinh
-
-    @staticmethod
-    def _goi_get_json(
-        url: str,
-        headers: dict[str, str],
-        tham_so: dict[str, Any],
-        timeout: int,
-        so_lan_thu: int,
-    ) -> list[dict[str, Any]]:
-        """Tai mot trang OpenAQ va tra ve danh sach ban ghi."""
-        loi_cuoi = "khong co phan hoi"
-        for lan in range(so_lan_thu):
-            try:
-                phan_hoi = requests.get(url, headers=headers, params=tham_so, timeout=timeout)
-            except requests.RequestException as loi:
-                loi_cuoi = str(loi)
-            else:
-                ma = phan_hoi.status_code
-                if ma == 200:
-                    try:
-                        du_lieu = phan_hoi.json()
-                    except ValueError as loi:
-                        raise LoiGoiApiError(f"Phan hoi tu '{url}' khong phai JSON.") from loi
-                    if not isinstance(du_lieu, dict) or not isinstance(du_lieu.get("results"), list):
-                        raise LoiGoiApiError(f"Phan hoi tu '{url}' thieu danh sach results.")
-                    return du_lieu["results"]
-
-                loi_cuoi = f"HTTP {ma}"
-                if ma not in (408, 429) and ma < 500:
-                    break
-
-            if lan + 1 < so_lan_thu:
-                time.sleep(2)
-
-        raise LoiGoiApiError(f"Khong tai duoc '{url}': {loi_cuoi}.")
-
-    def tai_ve_bo_dem(self, tai_lai: bool = False) -> list[Path]:
-        """Tai du lieu OpenAQ theo nam, moi nam luu vao mot tep JSON.
-
-        Tham so:
-            tai_lai: neu True thi tai ca nhung nam da co tep.
-
-        Tra ve:
-            Danh sach duong dan tep bo dem theo thu tu nam trong cau hinh.
-
-        Ngoai le:
-            LoiCauHinhError: khi thieu tham so hoac tham so khong hop le.
-            LoiGoiApiError: khi thieu API key, loi API hoac khong ghi duoc tep.
-        """
-        if self._cau_hinh is None:
-            raise LoiGoiApiError("Can cung cap CauHinh khi tai du lieu tu API.")
-        cfg = self._cau_hinh["openaq"]
-
-        try:
-            cac_nam = [int(nam) for nam in cfg["cac_nam"]]
-            mau_tep = cfg["mau_tep_dem"]
-            ds_tep = [Path(mau_tep.format(nam=nam)) for nam in cac_nam]
-        except (KeyError, TypeError, ValueError) as loi:
-            raise LoiCauHinhError(f"Cau hinh nam hoac ten tep OpenAQ khong hop le: {loi}.") from loi
-
-        if not tai_lai and all(tep.is_file() for tep in ds_tep):
-            return ds_tep
-
-        ten_bien_key = cfg.get("bien_moi_truong_key")
-        if not ten_bien_key:
-            raise LoiCauHinhError("Thieu ten bien moi truong chua API key.")
-        api_key = os.getenv(ten_bien_key, "").strip()
-        if not api_key:
-            raise LoiGoiApiError(f"Chua dat bien moi truong '{ten_bien_key}'.")
-
-        try:
-            location_id = int(cfg["location_id"])
-            sensor_id = int(cfg["sensor_id"])
-            limit = int(cfg["limit"])
-            timeout = int(cfg["timeout_giay"])
-            so_lan_thu = int(cfg["so_lan_thu_lai"])
-            nghi_giay = float(cfg["nghi_giua_trang_giay"])
-            url_goc = cfg["url_goc"].rstrip("/")
-        except (KeyError, TypeError, ValueError) as loi:
-            raise LoiCauHinhError(f"Cau hinh tai OpenAQ khong hop le: {loi}.") from loi
-
-        if min(limit, timeout, so_lan_thu) < 1 or nghi_giay < 0:
-            raise LoiCauHinhError("Kiem tra limit, timeout, so lan thu va thoi gian nghi OpenAQ.")
-
-        headers = {"X-API-Key": api_key}
-        url = f"{url_goc}/sensors/{sensor_id}/measurements"
-        for nam, tep in zip(cac_nam, ds_tep):
-            if tep.is_file() and not tai_lai:
-                continue
-
-            bat_dau = f"{nam}-01-01T00:00:00Z"
-            ket_thuc = f"{nam + 1}-01-01T00:00:00Z"
-            tham_so = {
-                "datetime_from": bat_dau,
-                "datetime_to": ket_thuc,
-                "limit": limit,
-                "page": 1,
-            }
-            ban_ghi_nam = []
-            while True:
-                trang = self._goi_get_json(url, headers, tham_so, timeout, so_lan_thu)
-                for ban_ghi in trang:
-                    if not isinstance(ban_ghi, dict):
-                        raise LoiGoiApiError(f"Trang {tham_so['page']} co ban ghi sai cau truc.")
-                    ban_ghi["_sensor_id"] = sensor_id
-                    ban_ghi["_location_id"] = location_id
-                ban_ghi_nam.extend(trang)
-
-                if len(trang) < limit:
-                    break
-                tham_so["page"] += 1
-                time.sleep(nghi_giay)
-
-            du_lieu = {
-                "meta_tram": {
-                    "location_id": location_id,
-                    "ds_sensor_id": [sensor_id],
-                    "nam": nam,
-                    "datetime_from": bat_dau,
-                    "datetime_to": ket_thuc,
-                    "so_ban_ghi": len(ban_ghi_nam),
-                },
-                "results": ban_ghi_nam,
-            }
-            try:
-                tep.parent.mkdir(parents=True, exist_ok=True)
-                with TemporaryDirectory(dir=tep.parent) as thu_muc_tam:
-                    tep_tam = Path(thu_muc_tam) / tep.name
-                    with tep_tam.open("w", encoding="utf-8") as f:
-                        json.dump(du_lieu, f, ensure_ascii=False)
-                    tep_tam.replace(tep)
-            except OSError as loi:
-                raise LoiGoiApiError(f"Khong ghi duoc tep '{tep}': {loi}.") from loi
-
-            nhat_ky.info("Da luu '%s' (%d ban ghi).", tep, len(ban_ghi_nam))
-
-        return ds_tep
 
     @staticmethod
     def _lam_phang_ban_ghi(

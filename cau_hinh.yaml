@@ -36,18 +36,11 @@ duong_dan:
   nhat_ky: "ket_qua/nhat_ky.log"
 
 openaq:
-  url_goc: "https://api.openaq.org/v3"
-  bien_moi_truong_key: "OPENAQ_API_KEY"
   location_id: 7441
   sensor_id: 21632
   tham_so: "pm25"
   don_vi_chuan: "µg/m³"
   cac_nam: [2020, 2021, 2022, 2023, 2024]
-  mau_tep_dem: "data/raw/openaq_7441_{nam}.json"
-  limit: 1000
-  timeout_giay: 30
-  nghi_giua_trang_giay: 1.1
-  so_lan_thu_lai: 3
 
 waqi:
   mau_tep_csv: "data/raw/waqi-covid19-airqualitydata-{nam}.csv"
@@ -55,6 +48,48 @@ waqi:
   quoc_gia: "VN"
   thanh_pho: "Hanoi"
   kich_thuoc_khoi: 200000
+
+tai_du_lieu:
+  - ten: "openaq_7441_2020.json"
+    link: "https://drive.google.com/file/d/10rly0as61L-BNpWYYGTApSbQ1INGESTF/view"
+    kich_thuoc_byte: 6374530
+    sha256: "f2c5d0de478f23744ef0efa25935346dd6cfa8ecce18e29a7a93d5d96957977b"
+  - ten: "openaq_7441_2021.json"
+    link: "https://drive.google.com/file/d/1owodyiCC7ahVnEqL1fiMvtNahGwmiUA5/view"
+    kich_thuoc_byte: 6173751
+    sha256: "367945c01eefbf459dde713c293fe837c7dc14d0b386868d9958cfc61b861c1a"
+  - ten: "openaq_7441_2022.json"
+    link: "https://drive.google.com/file/d/15rnr-ZEmFmeau614bWKfBsoRFWoeO1b1/view"
+    kich_thuoc_byte: 6564944
+    sha256: "597905a41752c5ba3b85cf879adec6fd646a93f413b76abb127ebf126576063c"
+  - ten: "openaq_7441_2023.json"
+    link: "https://drive.google.com/file/d/1xZVjJExTv53nQWjlnudc9tZsi74thsaa/view"
+    kich_thuoc_byte: 5157656
+    sha256: "ab30e19565fafa2046479dbc1b6d387857a31b0c42de718413a4a57cd366cce2"
+  - ten: "openaq_7441_2024.json"
+    link: "https://drive.google.com/file/d/12s8EM47ACW6wfpRK67dPGTl-ZUhitJP1/view"
+    kich_thuoc_byte: 6774736
+    sha256: "677ccc24c328401bc417d7112d58e7c958c50ffb07c7bb84372c6c5cc8f41383"
+  - ten: "waqi-covid19-airqualitydata-2020.csv"
+    link: "https://drive.google.com/file/d/1i8n61tpFEc7Lx8maZf-vTpRbF4UPZ7sS/view"
+    kich_thuoc_byte: 125817056
+    sha256: "3720ba6e1a0abf0b8ead779e1c7b5f59b129f6c4c0ab708c1c7b5b56a09b6151"
+  - ten: "waqi-covid19-airqualitydata-2021.csv"
+    link: "https://drive.google.com/file/d/1EQ97xTUXzWoZbMzxabjn8Ytu_eYWXvCc/view"
+    kich_thuoc_byte: 124204606
+    sha256: "8ece807d04432ac354876d59eacffd0337d98d111a386230f912627921dd02ea"
+  - ten: "waqi-covid19-airqualitydata-2022.csv"
+    link: "https://drive.google.com/file/d/1W1amq2W_aTuqcLSH-8Jf5TWIW7UgXcLn/view"
+    kich_thuoc_byte: 122555417
+    sha256: "f5ef454c5d035e83228c66c1ec144c88c795d65fc278b9a6aad4307b4602cc1f"
+  - ten: "waqi-covid19-airqualitydata-2023.csv"
+    link: "https://drive.google.com/file/d/1ntXjgbf6UEY11k-7EhCpet3sXkUgzG71/view"
+    kich_thuoc_byte: 120451163
+    sha256: "d05b1cdb4ecaa8e3bc415b74c0b6ee2d6bbef7879c8e51046738242b00b08665"
+  - ten: "waqi-covid19-airqualitydata-2024.csv"
+    link: "https://drive.google.com/file/d/1ja-YyhFYJh3qPeV7H9eyHoeljr9_lFjq/view"
+    kich_thuoc_byte: 114370851
+    sha256: "7e0ab80532bc24486748d09c3073e56fb4c97675dcb492b17c6ce4f03cba41c1"
 
 lam_sach:
   ngay_bat_dau: "2020-01-01"
