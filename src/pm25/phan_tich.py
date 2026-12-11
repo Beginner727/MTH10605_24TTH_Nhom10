@@ -60,7 +60,21 @@ def ly_do_loai_thang(
 
 
 class PhanTich:
-    """Quan ly quy tac, tinh ket qua tung thang va tong hop toan ky."""
+    """Phan tich chenh lech PM2.5 giua hai nhom toc do gio.
+
+    Tham so:
+        df: bang du lieu theo ngay da duoc lam sach.
+        cau_hinh: doi tuong chua cac quy tac phan tich.
+
+    Tra ve:
+        Doi tuong quan ly du lieu va cac phuong thuc phan tich.
+
+    Ngoai le:
+        LoiCauHinhError: khi cau hinh khong hop le.
+        ThieuCotError: khi thieu cot bat buoc.
+        DuLieuRongError: khi bang du lieu rong.
+        LoiPM25Error: khi du lieu dau vao khong hop le.
+    """
 
     def __init__(
         self, df: pd.DataFrame, cau_hinh: CauHinh | None = None
@@ -100,6 +114,7 @@ class PhanTich:
             self.b[NGAY] = pd.to_datetime(self.b[NGAY], utc=True, errors="raise", format="mixed")
         except (TypeError, ValueError, OverflowError) as loi:
             raise LoiPM25Error(f"Cot '{NGAY}' chua ngay khong hop le.") from loi
+        
         if self.b[NGAY].isna().any():
             raise LoiPM25Error(f"Cot '{NGAY}' chua gia tri thieu.")
 
@@ -689,5 +704,3 @@ def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
         LoiCauHinhError: khi cau hinh phan tich hoac khoang ngay khong hop le.
     """
     return PhanTich(df).tra_loi()
-
-

@@ -13,22 +13,12 @@ if str(THU_MUC_SRC) not in sys.path:
     
 from pm25.cau_hinh import CauHinh
 from pm25.bieu_do import BieuDo, ve_bieu_do
-from pm25.lop_co_so import LoiCauHinhError, ThieuCotError
+from pm25.lop_co_so import LoiCauHinhError, ThieuCotError, DuLieuRongError
 
 
 @pytest.fixture
 def cau_hinh_mau() -> CauHinh:
-    """Tao cau hinh gia lap de kiem thu bieu do.
-    
-    Tham so:
-        Khong co.
-        
-    Tra ve:
-        Doi tuong CauHinh dung cho kiem thu.
-        
-    Ngoai le:
-        LoiCauHinhError: khi cau hinh khong hop le.
-    """
+    """Tao cau hinh gia lap de kiem thu bieu do."""
     return CauHinh({
         "du_an": {"seed": 20262},
         "duong_dan": {},
@@ -60,34 +50,10 @@ def cau_hinh_mau() -> CauHinh:
 
 @pytest.fixture
 def du_lieu_mau() -> pd.DataFrame:
-    """Tao bang du lieu gia lap gom 16 ngay.
-
-    Tham so:
-        Khong co.
-
-    Tra ve:
-        DataFrame dung de kiem thu bieu do.
-
-    Ngoai le:
-        Khong co ngoai le nghiep vu duoc khai bao truc tiep.
-    """
-    return pd.DataFrame({
-        "ngay": pd.date_range(
-            "2021-01-01",
-            periods=16,
-            freq="D",
-        ),
-        "so_gio_hop_le": [24] * 16,
-        "pm25_trung_binh": (
-            [10, 10, 12, 12]
-            + [7] * 8
-            + [2, 2, 4, 4]
-        ),
-        "wind_speed": list(range(16)),
-        "temperature": [20.0] * 16,
-        "humidity": [70.0] * 16,
-        "pressure": [1010.0] * 16,
-    })
+    """Tao bang du lieu gia lap gom 16 ngay."""
+    duong_dan = (Path(__file__).resolve().parent / "du_lieu_mau" / "ngay_mau.csv")
+    
+    return pd.read_csv(duong_dan, parse_dates=["ngay"])
     
 
 def test_ve_bieu_do_tao_du_tep(
@@ -96,20 +62,7 @@ def test_ve_bieu_do_tao_du_tep(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Kiem tra ham cong khia tao du cac tep PNG.
-    
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam do pytest cung cap.
-        monkeypatch: doi tuong thay the bo doc cau hinh.
-        
-    Tra ve:
-        None.
-        
-    Ngoai le:
-        AssertionError: khi ket qua khong dung ky vong.
-    """
+    """Kiem tra ham cong khia tao du cac tep PNG."""
     monkeypatch.setattr(
         CauHinh,
         "tu_tep",
@@ -146,19 +99,7 @@ def test_bieu_do_khong_sua_df(
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra viec ve bieu do khong sua du lieu goc.
-    
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi du lieu goc bi thay doi.
-    """                
+    """Kiem tra viec ve bieu do khong sua du lieu goc."""
     ban_goc = du_lieu_mau.copy(deep=True)
     bd = BieuDo(du_lieu_mau, cau_hinh_mau)
     bd.ve_tat_ca(tmp_path)
@@ -170,19 +111,7 @@ def test_bieu_do_khong_co_thang_hop_le(
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra ve bieu do khi khong co thang hop le.
-    
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi khong tao duoc bieu do.
-    """
+    """Kiem tra ve bieu do khi khong co thang hop le."""
     df = du_lieu_mau.copy()
     df["wind_speed"] = 2.0
     bd = BieuDo(df, cau_hinh_mau)
@@ -200,18 +129,7 @@ def test_bieu_do_cot(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
 ) -> None:
-    """Kiem tra loi khi du lieu thieu cot bat buoc.
-    
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        Failed: khi ThieuCotError khong duoc phat sinh.
-    """
+    """Kiem tra loi khi du lieu thieu cot bat buoc."""
     
     df = du_lieu_mau.drop(columns=["wind_speed"])
     
@@ -223,42 +141,37 @@ def test_bieu_do_dpi_khong_hop_le(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
 ) -> None:
-    """Kiem tra loi khi dpi khong dat yeu cau.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        Failed: khi LoiCauHinhError khong duoc phat sinh.
-    """
+    """Kiem tra loi khi dpi khong dat yeu cau."""
     cau_hinh_mau["bieu_do"]["dpi"] = 100
     
     with pytest.raises(LoiCauHinhError, match="dpi"):
         BieuDo(du_lieu_mau, cau_hinh_mau)
         
 
+def test_ve_bieu_do_bang_rong(
+    du_lieu_mau: pd.DataFrame,
+    cau_hinh_mau: CauHinh,
+    tmp_path: Path, 
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Kiem tra ve_bieu_do bao loi khi bang rong va khong tao tep."""
+    monkeypatch.setattr(
+        CauHinh,
+        "tu_tep",
+        classmethod(lambda cls, duong_dan="cau_hinh.yaml": cau_hinh_mau)
+    )
+    df = du_lieu_mau.iloc[:0].copy()
+    with pytest.raises(DuLieuRongError):
+        ve_bieu_do(df, tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
 def test_ve_phan_bo_delta(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra tao bieu do phan bo delta.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi bieu do khong duoc tao dung.
-    """
+    """Kiem tra tao bieu do phan bo delta."""
     bd = BieuDo(du_lieu_mau, cau_hinh_mau)
     tep = bd.ve_phan_bo_delta(tmp_path)
     assert isinstance(tep, Path)
@@ -273,19 +186,7 @@ def test_ve_khi_tuong_thang_lon(
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra tao bieu do khi tuong cua cac thang noi bat.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi bieu do khong duoc tao dung.
-    """
+    """Kiem tra tao bieu do khi tuong cua cac thang noi bat."""
     bd = BieuDo(du_lieu_mau, cau_hinh_mau)
     tep = bd.ve_khi_tuong_thang_lon(tmp_path)
     assert isinstance(tep, Path)
@@ -300,19 +201,7 @@ def test_ve_do_nhay(
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra tao bieu do phan tich do nhay.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi bieu do khong duoc tao dung.
-    """
+    """Kiem tra tao bieu do phan tich do nhay."""
     bd = BieuDo(du_lieu_mau, cau_hinh_mau)
     tep = bd.ve_do_nhay(tmp_path)
     assert isinstance(tep, Path)
@@ -327,19 +216,7 @@ def test_ve_khi_tuong_co_bien_toan_thieu(
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra ve bieu do khi mot bien khi tuong toan NaN.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi bieu do khong duoc tao dung.
-    """
+    """Kiem tra ve bieu do khi mot bien khi tuong toan NaN."""
     df = du_lieu_mau.copy()
     df["pressure"] = float("nan")
     bd = BieuDo(df, cau_hinh_mau)
@@ -378,19 +255,7 @@ def test_ve_tuong_quan_gio_pm25(
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra tao bieu do tuong quan gio va PM2.5.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi bieu do khong duoc tao dung.
-    """
+    """Kiem tra tao bieu do tuong quan gio va PM2.5."""
     bd = BieuDo(du_lieu_mau, cau_hinh_mau)
     tep = bd.ve_tuong_quan_gio_pm25(tmp_path)
     assert isinstance(tep, Path)
@@ -405,19 +270,7 @@ def test_ve_delta_theo_thang_trong_nam(
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra tao bieu do delta theo thang trong nam.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi bieu do khong duoc tao dung.
-    """
+    """Kiem tra tao bieu do delta theo thang trong nam."""
     bd = BieuDo(du_lieu_mau, cau_hinh_mau)
     tep = bd.ve_delta_theo_thang_trong_nam(tmp_path)
     assert isinstance(tep, Path)
@@ -432,19 +285,7 @@ def test_ve_tuong_quan_gio_khong_doi(
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra ve tuong quan khi toc do gio khong doi.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi bieu do khong duoc tao dung.
-    """
+    """Kiem tra ve tuong quan khi toc do gio khong doi."""
     df = du_lieu_mau.copy()
     df["wind_speed"] = 2.0
     bd = BieuDo(df, cau_hinh_mau)
@@ -458,19 +299,7 @@ def test_ve_tuong_quan_khong_co_ngay_hop_le(
     cau_hinh_mau: CauHinh,
     tmp_path: Path,
 ) -> None:
-    """Kiem tra ve tuong quan khi khong co ngay hop le.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi bieu do khong duoc tao dung.
-    """
+    """Kiem tra ve tuong quan khi khong co ngay hop le."""
     df = du_lieu_mau.copy()
     df["so_gio_hop_le"] = 0
     bd = BieuDo(df, cau_hinh_mau)
@@ -486,20 +315,7 @@ def test_ve_do_nhay_noi_dung(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Kiem tra noi dung cua ba bieu do con do nhay.
-
-    Tham so:
-        du_lieu_mau: bang du lieu gia lap.
-        cau_hinh_mau: cau hinh kiem thu.
-        tmp_path: thu muc tam cua pytest.
-        monkeypatch: doi tuong thay the phuong thuc.
-
-    Tra ve:
-        None.
-
-    Ngoai le:
-        AssertionError: khi noi dung bieu do khong dung.
-    """
+    """Kiem tra noi dung cua ba bieu do con do nhay."""
     bd = BieuDo(du_lieu_mau, cau_hinh_mau)
     nan = float("nan")
     bang = pd.DataFrame({

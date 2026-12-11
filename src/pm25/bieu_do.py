@@ -15,7 +15,23 @@ from .phan_tich import PhanTich
 from .lop_co_so import LoiCauHinhError
 
 class BieuDo:
-    """Quan ly va truc quan hoa ket qua phan tich PM2.5."""
+    """Truc quan hoa ket qua phan tich PM2.5 va toc do gio.
+
+    Tham so:
+        df: bang du lieu theo ngay da duoc lam sach.
+        cau_hinh: doi tuong chua cac tham so phan tich
+            va cau hinh truc quan hoa.
+
+    Tra ve:
+        Doi tuong BieuDo quan ly qua trinh truc quan hoa
+        va xuat bieu do.
+
+    Ngoai le:
+        LoiCauHinhError: khi cau hinh khong hop le.
+        ThieuCotError: khi thieu cot du lieu bat buoc.
+        DuLieuRongError: khi bang du lieu dau vao rong.
+        LoiPM25Error: khi du lieu dau vao khong hop le.
+    """
     
     FONT_TIEU_DE = 16
     FONT_TIEU_DE_PHU = 13
