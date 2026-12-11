@@ -356,7 +356,7 @@ class PhanTich:
         """
         ngay = self.ngay_hop_le()
         
-        ngay["thang"] = ngay[NGAY].dt.strftime("%Y-%m") # Xac dinh thang nam cu tung ngay
+        ngay["thang"] = ngay[NGAY].dt.strftime("%Y-%m") # Xac dinh thang nam cua tung ngay
         cot_thang = [
             "thang",
             "q_thap",
@@ -582,7 +582,7 @@ class PhanTich:
                 on="thang",
                 how="inner",
                 suffixes=("_goc", "_moi"),
-                validate="one_to_many",
+                validate="one_to_one",
             )
             
             # Trung vi chenh lech tren cung mot thang
