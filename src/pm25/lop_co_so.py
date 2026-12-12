@@ -12,10 +12,6 @@ class LoiCauHinhError(LoiPM25Error):
     """Ngoai le phat ra khi tep cau hinh thieu hoac sai gia tri."""
 
 
-class LoiGoiApiError(LoiPM25Error):
-    """Ngoai le phat ra khi qua trinh goi REST API that bai."""
-
-
 class LoiNapDuLieuError(LoiPM25Error):
     """Ngoai le phat ra khi khong doc duoc tep du lieu dau vao."""
 

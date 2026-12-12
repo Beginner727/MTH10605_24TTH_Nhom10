@@ -1,14 +1,14 @@
 """Kiem thu khau nap du lieu OpenAQ va WAQI ."""
 
+import hashlib
 import json
 import sys
 from pathlib import Path
-from typing import Any
 from unittest.mock import Mock
 
+import gdown
 import pandas as pd
 import pytest
-import requests
 
 THU_MUC_SRC = Path(__file__).resolve().parents[1] / "src"
 if str(THU_MUC_SRC) not in sys.path:
@@ -16,11 +16,15 @@ if str(THU_MUC_SRC) not in sys.path:
 
 from pm25.cau_hinh import CauHinh  # noqa: E402
 from pm25.lop_co_so import (  # noqa: E402
-    LoiGoiApiError,
     LoiNapDuLieuError,
     ThieuCotError,
 )
-from pm25.nap import NapOpenAQ, NapWAQI, nap_du_lieu  # noqa: E402
+from pm25.nap import (  # noqa: E402
+    NapWAQI,
+    kiem_tra_du_lieu_tho,
+    nap_du_lieu,
+    tai_du_lieu_tu_drive,
+)
 
 THU_MUC_MAU = Path(__file__).parent / "du_lieu_mau"
 
@@ -55,79 +59,6 @@ def test_nap_du_lieu_csv_thieu_cot_bat_buoc(tmp_path: Path) -> None:
         nap_du_lieu(tep_loi)
 
 
-@pytest.fixture
-def cau_hinh_tai(tmp_path: Path) -> CauHinh:
-    """Tao cau hinh tai mot nam, voi moi trang hai ban ghi."""
-    cfg = CauHinh.tu_tep(THU_MUC_SRC.parent / "cau_hinh.yaml")
-    cfg["openaq"].update(
-        cac_nam=[2021],
-        mau_tep_dem=str(tmp_path / "openaq_7441_{nam}.json"),
-        limit=2,
-        nghi_giua_trang_giay=0,
-        so_lan_thu_lai=2,
-    )
-    return cfg
-
-
-def test_nap_openaq_tai_api_thieu_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cau_hinh_tai: CauHinh
-) -> None:
-    """Can API key khi tep bo dem chua ton tai."""
-    monkeypatch.delenv("OPENAQ_API_KEY", raising=False)
-    bo_nap = NapOpenAQ(tmp_path, cau_hinh=cau_hinh_tai)
-    with pytest.raises(LoiGoiApiError, match="OPENAQ_API_KEY"):
-        bo_nap.tai_ve_bo_dem()
-
-
-def test_nap_openaq_phan_trang_mock(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cau_hinh_tai: CauHinh
-) -> None:
-    """Giu dung moc UTC va noi ket qua tu hai trang."""
-    monkeypatch.setenv("OPENAQ_API_KEY", "khoa_gia_lap")
-    trang_da_goi = []
-
-    def gia_lap_get(
-        url: str,
-        *,
-        headers: dict[str, str],
-        params: dict[str, Any],
-        timeout: int,
-    ) -> Mock:
-        assert url.endswith("/sensors/21632/measurements")
-        assert headers == {"X-API-Key": "khoa_gia_lap"}
-        assert timeout == cau_hinh_tai["openaq"]["timeout_giay"]
-        assert params["datetime_from"] == "2021-01-01T00:00:00Z"
-        assert params["datetime_to"] == "2022-01-01T00:00:00Z"
-        assert params["limit"] == 2
-        trang = params["page"]
-        trang_da_goi.append(trang)
-        gia_tri = {1: [10.0, 20.0], 2: [30.0]}[trang]
-        ket_qua = {"results": [{"value": v} for v in gia_tri]}
-        return Mock(status_code=200, json=Mock(return_value=ket_qua))
-
-    monkeypatch.setattr(requests, "get", gia_lap_get)
-    ds_tep = NapOpenAQ(tmp_path, cau_hinh=cau_hinh_tai).tai_ve_bo_dem()
-    assert trang_da_goi == [1, 2]
-    assert len(ds_tep) == 1
-    noi_dung = json.loads(ds_tep[0].read_text(encoding="utf-8"))
-    assert len(noi_dung["results"]) == 3
-    assert [dong["value"] for dong in noi_dung["results"]] == [10.0, 20.0, 30.0]
-
-
-def test_nap_openaq_bo_dem_khong_can_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cau_hinh_tai: CauHinh
-) -> None:
-    """Dung tep co san truoc khi kiem tra API key hay goi mang."""
-    monkeypatch.delenv("OPENAQ_API_KEY", raising=False)
-    goi_mang = Mock(side_effect=AssertionError("Khong can goi mang."))
-    monkeypatch.setattr(requests, "get", goi_mang)
-    tep = tmp_path / "openaq_7441_2021.json"
-    tep.write_text("[]", encoding="utf-8")
-
-    assert NapOpenAQ(tmp_path, cau_hinh=cau_hinh_tai).tai_ve_bo_dem() == [tep]
-    goi_mang.assert_not_called()
-
-
 def test_nap_du_lieu_openaq_danh_sach_tu_notebook(tmp_path: Path) -> None:
     """Chap nhan ca JSON chi chua danh sach ban ghi."""
     tep_mau = THU_MUC_MAU / "openaq_mau.json"
@@ -159,22 +90,78 @@ def test_nap_du_lieu_waqi_loc_qua_nhieu_khoi(tmp_path: Path) -> None:
     assert ket_qua["City"].unique().tolist() == ["Hanoi"]
 
 
-def test_nap_openaq_tai_lai_loi_giu_tep_cu(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cau_hinh_tai: CauHinh
+@pytest.fixture
+def cau_hinh_tai(tmp_path: Path) -> CauHinh:
+    cfg = CauHinh.tu_tep(THU_MUC_SRC.parent / "cau_hinh.yaml")
+    cfg["duong_dan"]["thu_muc_raw"] = str(tmp_path / "data" / "raw")
+    cfg["tai_du_lieu"][:] = [
+        {
+            "ten": ten,
+            "link": f"https://drive.google.com/file/d/mau-{i}/view",
+            "kich_thuoc_byte": len(noi_dung),
+            "sha256": hashlib.sha256(noi_dung).hexdigest(),
+        }
+        for i, (ten, noi_dung) in enumerate(
+            [("openaq_mau.json", b"[]"), ("waqi_mau.csv", b"a,b\n1,2\n")]
+        )
+    ]
+    return cfg
+
+
+def test_tai_drive_tai_dung_tep_thieu_va_dung_lai_tep_hop_le(
+    cau_hinh_tai: CauHinh, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Tai lai that bai sau trang dau thi tep da co van nguyen ven."""
-    monkeypatch.setenv("OPENAQ_API_KEY", "khoa_gia_lap")
-    monkeypatch.setattr("pm25.nap.time.sleep", lambda _: None)
-    trang_dau = Mock(status_code=200, json=Mock(return_value={"results": [{}, {}]}))
-    loi_tam_thoi = Mock(status_code=503)
-    goi_mang = Mock(side_effect=[trang_dau, loi_tam_thoi, loi_tam_thoi])
-    monkeypatch.setattr(requests, "get", goi_mang)
-    tep = tmp_path / "openaq_7441_2021.json"
-    tep.write_text('{"results": [{"value": 45}]}', encoding="utf-8")
-    noi_dung_cu = tep.read_bytes()
+    tai = Mock(side_effect=lambda *, output, **_: output.write(b"a,b\n1,2\n"))
+    monkeypatch.setattr(gdown, "download", tai)
+    raw = Path(cau_hinh_tai["duong_dan"]["thu_muc_raw"])
+    raw.mkdir(parents=True)
+    json_mau = raw / "openaq_mau.json"
+    json_mau.write_bytes(b"[]")
+    sua_lan_cuoi = json_mau.stat().st_mtime_ns
 
-    with pytest.raises(LoiGoiApiError, match="503"):
-        NapOpenAQ(tmp_path, cau_hinh=cau_hinh_tai).tai_ve_bo_dem(tai_lai=True)
+    ket_qua = tai_du_lieu_tu_drive(cau_hinh_tai)
+    assert list(ket_qua.values()) == ["Dat", "Dat"]
+    assert tai.call_count == 1
+    assert tai.call_args.kwargs["url"].endswith("/mau-1/view")
+    assert Path(tai.call_args.kwargs["output"].name) == raw / "waqi_mau.csv"
+    assert sorted(tep.name for tep in raw.iterdir()) == ["openaq_mau.json", "waqi_mau.csv"]
+    assert json_mau.stat().st_mtime_ns == sua_lan_cuoi
 
-    assert goi_mang.call_count == 3
-    assert tep.read_bytes() == noi_dung_cu
+    assert tai_du_lieu_tu_drive(cau_hinh_tai) == ket_qua
+    assert tai.call_count == 1
+
+
+def test_xac_minh_phan_biet_thieu_sai_kich_thuoc_va_sai_sha256(
+    cau_hinh_tai: CauHinh,
+) -> None:
+    raw = Path(cau_hinh_tai["duong_dan"]["thu_muc_raw"])
+    assert list(kiem_tra_du_lieu_tho(cau_hinh_tai).values()) == ["Thieu", "Thieu"]
+    assert not raw.exists()
+
+    raw.mkdir(parents=True)
+    (raw / "openaq_mau.json").write_bytes(b"{}")
+    (raw / "waqi_mau.csv").write_bytes(b"a,b")
+    assert list(kiem_tra_du_lieu_tho(cau_hinh_tai).values()) == [
+        "Sai SHA-256", "Sai kich thuoc (3 byte)",
+    ]
+
+
+def test_tai_gian_doan_bao_loi_va_lan_sau_tai_lai(
+    cau_hinh_tai: CauHinh, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = Path(cau_hinh_tai["duong_dan"]["thu_muc_raw"])
+    raw.mkdir(parents=True)
+    (raw / "openaq_mau.json").write_bytes(b"[]")
+
+    def tai_do(*, output, **_):
+        output.write(b"a,b")
+        raise gdown.DownloadError("Mat mang.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(gdown, "download", tai_do)
+        ket_qua = tai_du_lieu_tu_drive(cau_hinh_tai)
+    assert ket_qua[raw / "waqi_mau.csv"] == "Tai that bai: Mat mang."
+    assert kiem_tra_du_lieu_tho(cau_hinh_tai)[raw / "waqi_mau.csv"] == "Sai kich thuoc (3 byte)"
+
+    monkeypatch.setattr(gdown, "download", lambda *, output, **_: output.write(b"a,b\n1,2\n"))
+    assert list(tai_du_lieu_tu_drive(cau_hinh_tai).values()) == ["Dat", "Dat"]
