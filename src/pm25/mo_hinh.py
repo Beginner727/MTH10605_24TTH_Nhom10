@@ -201,8 +201,8 @@ def du_doan(bundle, b, date):
     t = pd.Timestamp(date)
     if t not in b.index:
         raise ValueError("Ngày chọn nằm ngoài lịch quan trắc.")
-    if t <= pd.Timestamp(bundle["train_end"]):
-        raise ValueError("Chọn ngày sau thời kỳ huấn luyện của mô hình demo.")
+    if t < pd.Timestamp(bundle["train_end"]):
+        raise ValueError("Ngày phát dự báo phải từ ngày kết thúc huấn luyện trở đi.")
     x, ok, names = cua_so(b.loc[:t], bundle["mode"], bundle["window"])
     if not ok.iloc[-1]:
         raise ValueError("Cần đủ bốn biến ở ngày phát và khí tượng mỗi ngày trong cửa sổ lịch sử.")

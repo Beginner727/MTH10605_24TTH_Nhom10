@@ -39,6 +39,7 @@ openaq:
   url_goc: "https://api.openaq.org/v3"
   bien_moi_truong_key: "OPENAQ_API_KEY"
   location_id: 7441
+  sensor_id: 21632
   tham_so: "pm25"
   don_vi_chuan: "µg/m³"
   cac_nam: [2020, 2021, 2022, 2023, 2024]
