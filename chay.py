@@ -3,11 +3,18 @@
 import argparse
 import logging
 import sys
+import json
+import time
 from pathlib import Path
 
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+
+from pm25.bieu_do import BieuDo
+from pm25.bieu_do_suc_khoe import ve_bieu_do
+from pm25.phan_tich import PhanTich
+from pm25.phan_tich_suc_khoe import PhanTichSucKhoe
 
 from pm25.cau_hinh import CauHinh  # noqa: E402
 from pm25.lam_sach import BoHopNhatDuLieu, BoLamSach  # noqa: E402
@@ -58,9 +65,8 @@ def _chay_nap(cfg: CauHinh) -> tuple[pd.DataFrame, pd.DataFrame]:
     return oaq_tho, waqi_tho
 
 
-def _chay_lam_sach(cfg: CauHinh) -> None:
+def _chay_lam_sach(cfg: CauHinh, oaq_tho, waqi_tho) -> dict:
     """Nap hai nguon cuc bo, lam sach, hop nhat va ghi cac bang."""
-    oaq_tho, waqi_tho = _chay_nap(cfg)
     bo_lam_sach = BoLamSach(cfg)
     oaq_sach = bo_lam_sach.thuc_hien(oaq_tho)
     waqi_sach = bo_lam_sach.thuc_hien(waqi_tho)
@@ -70,7 +76,118 @@ def _chay_lam_sach(cfg: CauHinh) -> None:
     cac_tep = BoHopNhatDuLieu(cfg).luu_ket_qua(oaq_sach, waqi_sach)
     for tep in cac_tep.values():
         logging.info("Da ghi %s", tep)
+        
+    dem_oaq = bo_lam_sach.thong_ke(oaq_tho, oaq_sach)
+    dem_waqi = bo_lam_sach.thong_ke(waqi_tho, waqi_sach)
+    tong = {}
+    for ten in dem_oaq:
+        tong[ten] = int(dem_oaq[ten] + dem_waqi[ten])
+        
+    return {
+        "so_dong_tho": len(oaq_tho) + len(waqi_tho),
+        "so_dong_sach": len(oaq_sach) + len(waqi_sach),
+        "thong_ke_lam_sach": tong,
+    }
 
+def _phan_tich(ngay, cfg):
+    """Phan tich du lieu va luu vao CSV va ve bieu do"""
+    pt = PhanTich(ngay, cfg)
+    nhom = pt.phan_nhom_ngay()
+    bang = {
+        "thang_pm25": pt.bang_thang(),
+        "nhom_ngay": nhom,
+        "khi_tuong_nhom": pt.khi_tuong_nhom(),
+        "thang_chenh_lech_lon": pt.thang_chenh_lech_lon(),
+        "do_nhay": pt.do_nhay(),
+    }
+    bang.update(PhanTichSucKhoe(pt).tong_hop(nhom))
+    return pt, bang
+
+def _luu_bang(bang, thu_muc):
+    """Luu ket qua phan tich vao ket_qua/bang/"""
+    folder = Path(thu_muc)
+    folder.mkdir(parents=True, exist_ok=True)
+    tep_bang = []
+    for ten, df in bang.items():
+        tep = folder / f"{ten}.csv"
+        df.to_csv(tep, index=False, encoding="utf-8-sig")
+        tep_bang.append(tep.as_posix())
+    return tep_bang
+
+def _ket_qua_chinh(pt, bang, moc):
+    """Tong hop ket qua va luu vao tom_tat.json"""
+    ket_qua = pt.tra_loi()
+    thang_lon = bang["thang_chenh_lech_lon"]
+    ket_qua["so_thang_chenh_lech_lon"] = int(thang_lon["thang"].nunique())
+    for bien, nhom in thang_lon.groupby("bien"):
+        delta = nhom["chenh_lech_yeu_tru_manh"].median()
+        if pd.notna(delta):
+            ket_qua[f"chenh_{bien}"] = float(delta)
+
+    tong = bang["nguong"].set_index(["ky", "nguong"]).loc[("toan_ky", moc)]
+    gio = bang["gio_tong_hop"].set_index("nguong").loc[moc]
+    dot = bang["dot"]
+    thang = bang["xep_hang_thang"].iloc[0]
+    
+    ket_qua.update({
+        "nguong_pm25": moc,
+        "so_ngay_du_pm25": int(tong["hop_le"]),
+        "so_ngay_vuot": int(tong["so_ngay_vuot"]),
+        "ty_le_vuot_pct": float(tong["ty_le_pct"]),
+        "tb_chenh_diem_pct": float(gio["tb_chenh_diem_pct"]),
+        "so_dot": len(dot),
+        "dot_dai_nhat_ngay": int(dot["so_ngay"].max()) if len(dot) else 0,
+        "thang_dung_dau": int(thang["thang"]),
+        "so_ngay_hop_le_thang_dau": int(thang["hop_le"]),
+        "so_ngay_vuot_thang_dau": int(thang["so_ngay_vuot"]),
+        "trung_vi_pm_thang_dau": float(thang["trung_vi_pm"]),
+    })
+    return ket_qua
+
+
+def _chay(cfg, buoc):
+    bat_dau = time.monotonic()
+    dd = cfg["duong_dan"]
+    if buoc in ("nap", "lam-sach", "tat-ca"):
+        oaq, waqi = _chay_nap(cfg)
+        if buoc in ("nap", "tat-ca"):
+            print("[Xong] nap")
+        if buoc == "nap":
+            return
+        thong_ke = _chay_lam_sach(cfg, oaq, waqi)
+        print("[Xong] lam-sach")
+        if buoc == "lam-sach":
+            return
+
+    ngay = pd.read_csv(dd["tep_ngay_sach"])
+    pt, bang = _phan_tich(ngay, cfg)
+    if buoc in ("phan-tich", "tat-ca"):
+        tep_bang = _luu_bang(bang, dd["thu_muc_bang"])
+        logging.info("Da ghi %d bang vao %s", len(tep_bang), dd["thu_muc_bang"])
+        print("[Xong] phan-tich")
+        if buoc == "phan-tich":
+            return
+
+    hinh = BieuDo(ngay, cfg).ve_tat_ca(dd["thu_muc_hinh"])
+    hinh.extend(ve_bieu_do(bang, cfg))
+    logging.info("Da ghi %d hinh vao %s", len(hinh), dd["thu_muc_hinh"])
+    print("[Xong] bieu-do")
+    if buoc == "tat-ca":
+        du_an = cfg["du_an"]
+        bao_cao = {
+            "nhom": du_an["nhom"], "thanh_vien": du_an["thanh_vien"],
+            "cau_hoi": du_an["cau_hoi"], "nguon_du_lieu": du_an["nguon_du_lieu"],
+            **thong_ke,
+            "ket_qua": _ket_qua_chinh(pt, bang, cfg["suc_khoe"]["nguong_chinh"]),
+            "hinh": [tep.as_posix() for tep in hinh], "bang": tep_bang,
+            "seed": cfg.seed, "phien_ban_python": 	sys.version.split()[0],
+            "thoi_gian_chay_giay": round(time.monotonic() - bat_dau, 3),
+        }
+        tep = Path(dd["tom_tat"])
+        tep.parent.mkdir(parents=True, exist_ok=True)
+        tep.write_text(json.dumps(bao_cao, ensure_ascii=False, allow_nan=False,
+                                  indent=2), encoding="utf-8")
+        print("[Xong] tat-ca")
 
 def main() -> int:
     """Doc tham so va chay giai doan da duoc tich hop.
@@ -79,18 +196,26 @@ def main() -> int:
         Ma thoat 0 khi thanh cong, 1 khi xu ly that bai.
     """
     parser = argparse.ArgumentParser(description="Chu trinh phan tich PM2.5.")
-    parser.add_argument(
+    chon = parser.add_mutually_exclusive_group(required=True)
+
+    chon.add_argument(
         "--giai-doan",
-        required=True,
-        choices=("tai-du-lieu", "nap", "lam-sach", "phan-tich", "bieu-do", "tat-ca"),
+        choices=("nap", "lam-sach", "phan-tich", "bieu-do", "tat-ca"),
     )
+
+    chon.add_argument("--tai-du-lieu", action="store_true")
     parser.add_argument("--cau-hinh", default="cau_hinh.yaml")
     args = parser.parse_args()
+    if args.tai_du_lieu:
+        args.giai_doan = "tai-du-lieu"
     cac_giai_doan = {
         "tai-du-lieu": _chay_tai_du_lieu,
         "nap": _chay_nap,
         "lam-sach": _chay_lam_sach,
     }
+    for buoc in ("lam-sach", "phan-tich", "bieu-do", "tat-ca"):
+        cac_giai_doan[buoc] = _chay
+        
     if args.giai_doan not in cac_giai_doan:
         parser.error(f"Giai doan '{args.giai_doan}' chua duoc tich hop.")
 
@@ -106,6 +231,9 @@ def main() -> int:
             format="%(asctime)s | %(levelname)s | %(message)s",
         )
         da_mo_nhat_ky = True
+        if cac_giai_doan[args.giai_doan] is _chay:
+            _chay(cfg, args.giai_doan)
+            return 0
         cac_giai_doan[args.giai_doan](cfg)
     except (LoiPM25Error, OSError, KeyError, TypeError, ValueError) as loi:
         if da_mo_nhat_ky:
@@ -113,7 +241,7 @@ def main() -> int:
         print(f"That bai: {loi}", file=sys.stderr)
         return 1
 
-    print(f"[xong] {args.giai_doan}")
+    print(f"[Xong] {args.giai_doan}")
     return 0
 
 
