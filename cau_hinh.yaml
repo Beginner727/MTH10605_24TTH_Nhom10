@@ -126,7 +126,7 @@ bieu_do:
   dpi: 150
   kich_thuoc: [12, 9]
 
-phan_tich_suc_khoe:
+suc_khoe:
   nguong_chinh: 15
   nguong_bo_sung: [25, 37.5, 50, 75]
   so_ngay_lien_tiep: 2
