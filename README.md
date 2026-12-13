@@ -4,7 +4,7 @@
 
 ## Cau hoi phan tich
 
-Trong cùng tháng–năm, trung vị nồng độ PM2.5 trung bình ngày tại trạm OpenAQ 7441 chênh lệch bao nhiêu giữa nhóm ngày gió yếu và nhóm ngày gió mạnh? Ở những tháng có chênh lệch lớn, hai nhóm ngày khác nhau thế nào về nhiệt độ, độ ẩm và áp suất?
+Trong giai đoạn 2020–2024 tại Hà Nội, khi so sánh các ngày gió yếu và gió mạnh trong cùng tháng–năm theo số liệu WAQI, trung vị nồng độ PM2.5 trung bình ngày tại trạm OpenAQ 7441 chênh lệch bao nhiêu µg/m³ giữa hai nhóm? Những tháng có chênh lệch PM2.5 lớn thường đi kèm với khác biệt như thế nào về nhiệt độ, độ ẩm và áp suất khí quyển giữa hai nhóm ngày này?
 
 Phần mở rộng tập trung phân tích tỷ lệ ngày có nồng độ PM2.5 vượt ngưỡng tham chiếu của WHO, so sánh tỷ lệ này giữa hai nhóm gió yếu và gió mạnh, xác định tần suất và thời gian kéo dài của các đợt ô nhiễm, đồng thời tìm ra những tháng có mức độ ô nhiễm cao. Từ đó, nhóm liên hệ kết quả phân tích với các nghiên cứu khoa học về ảnh hưởng của bụi mịn PM2.5 đến sức khỏe con người.
 ## Nguon du lieu
