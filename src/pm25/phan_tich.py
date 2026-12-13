@@ -4,7 +4,6 @@ from numbers import Integral, Real
 
 import numpy as np
 import pandas as pd
-from pandas import DataFrame
 from pandas.api.types import is_numeric_dtype
 
 from .cau_hinh import CauHinh
@@ -114,7 +113,7 @@ class PhanTich:
             self.b[NGAY] = pd.to_datetime(self.b[NGAY], utc=True, errors="raise", format="mixed")
         except (TypeError, ValueError, OverflowError) as loi:
             raise LoiPM25Error(f"Cot '{NGAY}' chua ngay khong hop le.") from loi
-        
+
         if self.b[NGAY].isna().any():
             raise LoiPM25Error(f"Cot '{NGAY}' chua gia tri thieu.")
 
@@ -194,17 +193,17 @@ class PhanTich:
         q_manh: float | None = None,
     ) -> tuple[int, float, float]:
         """Xac dinh va kiem tra cac nguong phan tich.
-        
+
         Tham so:
             so_gio_toi_thieu: so gio PM2.5 hop le toi thieu.
             q_yeu: phan vi xac dinh nhom gio yeu.
             q_manh: phan vi xac dinh nhom gio manh.
             Cac tham so None se su dung cau hinh mac dinh.
-            
+
         Tra ve:
             Bo ba gom nguong so gio, phan vi gio yeu
             va phan vi gio manh.
-            
+
         Ngoai le:
             LoiCauHinhError: khi cac nguong khong hop le.
         """
@@ -219,7 +218,7 @@ class PhanTich:
             raise LoiCauHinhError("Can 0 < q_yeu < q_manh < 1.")
 
         return int(gio), float(thap), float(cao)
-    
+
     def ngay_hop_le(
         self,
         so_gio_toi_thieu: int | None = None,
@@ -252,7 +251,7 @@ class PhanTich:
         *,
         so_gio_toi_thieu: int | None = None,
         q_yeu: float | None = None,
-        q_manh: float | None = None,        
+        q_manh: float | None = None,
     ) -> dict[str, object]:
         """Tinh chenh lech PM2.5 trung vi giua hai nhom gio trong mot thang.
 
@@ -280,6 +279,26 @@ class PhanTich:
 
         ngay = self.ngay_hop_le(gio)
         d = ngay.loc[ngay[NGAY].dt.year.eq(nam) & ngay[NGAY].dt.month.eq(thang)]
+        return self._tinh_thang(d, nam, thang, thap, cao)
+
+    def _tinh_thang(
+        self, d: pd.DataFrame, nam: int, thang: int, thap: float, cao: float
+    ) -> dict[str, object]:
+        """Tinh thong ke cho cac ngay hop le cua mot thang.
+
+        Tham so:
+            d: bang ngay hop le cua thang can tinh.
+            nam: nam cua thang can tinh.
+            thang: so thu tu cua thang trong nam.
+            thap: phan vi gio yeu.
+            cao: phan vi gio manh.
+
+        Tra ve:
+            Ket qua thong ke va ly do loai thang.
+
+        Ngoai le:
+            KeyError: khi thieu cot du lieu hoac khoa cau hinh can thiet.
+        """
         q_thap = d[GIO].quantile(thap)
         q_cao = d[GIO].quantile(cao)
 
@@ -327,17 +346,36 @@ class PhanTich:
             LoiCauHinhError: khi cac nguong khong hop le.
         """
         gio, thap, cao = self._nguong_phan_tich(so_gio_toi_thieu, q_yeu, q_manh)
-        
-        thang = pd.period_range(self.ngay_bat_dau, self.ngay_ket_thuc, freq="M")
+
+        return self._bang_thang_tu_ngay(self.ngay_hop_le(gio), thap, cao)
+
+    def _bang_thang_tu_ngay(
+        self, ngay: pd.DataFrame, thap: float, cao: float
+    ) -> pd.DataFrame:
+        """Tong hop cac thang tu bang ngay da loc.
+
+        Tham so:
+            ngay: bang ngay hop le trong khoang nghien cuu.
+            thap: phan vi gio yeu.
+            cao: phan vi gio manh.
+
+        Tra ve:
+            Bang thong ke theo thang, gom ca thang khong co ngay hop le.
+
+        Ngoai le:
+            KeyError: khi thieu cot du lieu hoac khoa cau hinh can thiet.
+        """
+        cac_thang = pd.period_range(
+            self.ngay_bat_dau, self.ngay_ket_thuc, freq="M"
+        )
+        nhom = {
+            ky: d
+            for ky, d in ngay.groupby(ngay[NGAY].dt.to_period("M"), sort=False)
+        }
+        rong = ngay.iloc[:0]
         return pd.DataFrame([
-            self.mot_thang(
-                p.year,
-                p.month,
-                so_gio_toi_thieu=gio,
-                q_yeu=thap,
-                q_manh=cao,
-            ) 
-            for p in thang
+            self._tinh_thang(nhom.get(p, rong), p.year, p.month, thap, cao)
+            for p in cac_thang
         ])
 
     def phan_nhom_ngay(self) -> pd.DataFrame:
@@ -354,16 +392,28 @@ class PhanTich:
             pandas.errors.MergeError: khi bang nguong co nhieu dong cung thang
                 va khong thoa rang buoc ghep many_to_one.
         """
-        ngay = self.ngay_hop_le()
-        
-        ngay["thang"] = ngay[NGAY].dt.strftime("%Y-%m") # Xac dinh thang nam cua tung ngay
-        cot_thang = [
-            "thang",
-            "q_thap",
-            "q_cao",
-            "ly_do"
-        ]
-        bang = self.bang_thang()[cot_thang]
+        gio, thap, cao = self._nguong_phan_tich()
+        ngay = self.ngay_hop_le(gio)
+        bang = self._bang_thang_tu_ngay(ngay, thap, cao)
+        return self._ghep_nhom_ngay(ngay, bang)
+
+    def _ghep_nhom_ngay(
+        self, ngay: pd.DataFrame, bang: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Gan nhom gio tu cac nguong thang da tinh.
+
+        Tham so:
+            ngay: bang ngay hop le rieng cua lan goi hien tai.
+            bang: bang thong ke theo thang.
+
+        Tra ve:
+            Bang ngay kem nguong, ly do loai thang va nhom gio.
+
+        Ngoai le:
+            pandas.errors.MergeError: khi bang nguong co thang trung lap.
+        """
+        ngay["thang"] = ngay[NGAY].dt.strftime("%Y-%m")
+        bang = bang[["thang", "q_thap", "q_cao", "ly_do"]]
         ngay = ngay.merge(
             bang,
             on="thang",
@@ -377,7 +427,7 @@ class PhanTich:
         ngay.loc[hop_le & ngay[GIO].ge(ngay["q_cao"]), "nhom_gio"] = "gio_manh"
         # Doi ten cot de tranh hieu nham
         return ngay.rename(columns={"ly_do": "ly_do_thang"})
-    
+
     def khi_tuong_nhom(self) -> pd.DataFrame:
         """So sanh trung vi khi tuong giua hai nhom gio trong thang hop le.
 
@@ -392,11 +442,32 @@ class PhanTich:
 
         Ngoai le:
             ThieuCotError: khi thieu cot temperature, humidity hoac pressure.
-            LoiPM25Error: khi mot cot khi tuong khong co kieu so.
+            LoiPM25Error: khi cot khi tuong khong co kieu so,
+                chua gia tri vo cuc hoac nam ngoai mien gia tri
+                vat ly hop le.
             pandas.errors.MergeError: khi phep ghep trong phan_nhom_ngay
                 khong thoa rang buoc many_to_one.
         """
-        
+
+        return self._khi_tuong_nhom()
+
+    def _khi_tuong_nhom(
+        self, ngay: pd.DataFrame | None = None, bang: pd.DataFrame | None = None
+    ) -> pd.DataFrame:
+        """Kiem tra va tong hop khi tuong theo nhom gio.
+
+        Tham so:
+            ngay: bang ngay hop le, neu da loc trong lan goi hien tai.
+            bang: bang thong ke thang di kem ngay, neu da tinh.
+
+        Tra ve:
+            Bang thong ke khi tuong cua hai nhom gio theo thang.
+
+        Ngoai le:
+            ThieuCotError: khi thieu cot khi tuong.
+            LoiPM25Error: khi du lieu khi tuong khong hop le.
+            pandas.errors.MergeError: khi bang nguong co thang trung lap.
+        """
         cac_bien = ("temperature", "humidity", "pressure",)
         cot_ket_qua = (
             "thang",
@@ -407,32 +478,45 @@ class PhanTich:
             "trung_vi_manh",
             "chenh_lech_yeu_tru_manh",
         )
-        
+
         # Kiem tra cac cot khi tuong
         thieu = sorted(set(cac_bien) - set(self.b.columns))
         if thieu:
             raise ThieuCotError(f"Thieu cot khi tuong: {', '.join(thieu)}.")
-        
+
         # Cac cot khi tuong phai la kieu so
         for bien in cac_bien:
             if not is_numeric_dtype(self.b[bien]):
                 raise LoiPM25Error(f"Cot '{bien}' phai co kieu so.")
 
-        ngay = self.phan_nhom_ngay()    
+            gia_tri = self.b[bien].dropna()
+            if not np.isfinite(gia_tri).all():
+                raise LoiPM25Error(f"Cot '{bien}' chua gia tri vo cuc.")
+            if bien == "humidity":
+                if not gia_tri.between(0, 100).all():
+                    raise LoiPM25Error("Do am phai nam trong [0, 100].")
+            if bien == "pressure":
+                if gia_tri.le(0).any():
+                    raise LoiPM25Error("Ap suat phai la so duong.")
+
+        if ngay is None or bang is None:
+            ngay = self.phan_nhom_ngay()
+        else:
+            ngay = self._ghep_nhom_ngay(ngay, bang)
         ngay = ngay.loc[ngay["nhom_gio"].isin(("gio_yeu", "gio_manh"))]
-        
+
         ket_qua = []
-        
+
         # Phan tich rieng tung thang
         for thang, du_lieu in ngay.groupby("thang", sort=True):
             yeu = du_lieu.loc[du_lieu["nhom_gio"].eq("gio_yeu")]
             manh = du_lieu.loc[du_lieu["nhom_gio"].eq("gio_manh")]
-            
+
             # Phan tich tung bien khi tuong
             for bien in cac_bien:
                 a = yeu[bien].dropna()
                 b = manh[bien].dropna()
-                
+
                 # Trung vi
                 m_yeu = float(a.median()) if not a.empty else float("nan")
                 m_manh = float(b.median()) if not b.empty else float("nan")
@@ -446,7 +530,7 @@ class PhanTich:
                     "chenh_lech_yeu_tru_manh": (m_yeu - m_manh),
                 })
         return pd.DataFrame(ket_qua, columns=cot_ket_qua,)
-    
+
     def thang_chenh_lech_lon(self) -> pd.DataFrame:
         """Chon cac thang co tri tuyet doi delta lon va ghep ket qua khi tuong.
 
@@ -463,11 +547,13 @@ class PhanTich:
             LoiCauHinhError: khi phan_vi_delta_lon khong la so huu han
                 trong khoang (0, 1).
             ThieuCotError: khi can ghep khi tuong nhung thieu cot bat buoc.
-            LoiPM25Error: khi can ghep khi tuong nhung cot khong co kieu so.
+            LoiPM25Error: khi cot khi tuong khong co kieu so,
+                chua gia tri vo cuc hoac nam ngoai mien gia tri
+                vat ly hop le.
             pandas.errors.MergeError: khi phep ghep khong thoa rang buoc
                 so luong dong theo khoa thang.
         """
-        
+
         # Doc va kiem tra cau hinh
         phan_vi = self.c.get("phan_vi_delta_lon")
         if (
@@ -477,14 +563,16 @@ class PhanTich:
             or not (0 < phan_vi < 1)
         ):
             raise LoiCauHinhError("phan_tich.phan_vi_delta_lon phai la so trong (0, 1).")
-        
+
         # Lay ket qua phan tich theo huong
-        bang = self.bang_thang()
+        gio, thap, cao = self._nguong_phan_tich()
+        ngay = self.ngay_hop_le(gio)
+        bang = self._bang_thang_tu_ngay(ngay, thap, cao)
         hop_le = bang.loc[
             bang["ly_do"].eq("") & bang["delta"].notna(),
             ["thang", "delta"],
         ].copy()
-        
+
         # Xac dinh cau truc bang dau ra
         cot_khi_tuong = [
             "bien",
@@ -501,18 +589,18 @@ class PhanTich:
             "nguong_delta_tuyet_doi",
             *cot_khi_tuong,
         ]
-        
+
         if hop_le.empty:
             return pd.DataFrame(columns=cot_dau_ra)
-        
+
         hop_le["delta_tuyet_doi"] = (hop_le["delta"].abs()) # Tri tuyet doi delta
         nguong = float(hop_le["delta_tuyet_doi"].quantile(phan_vi)) # Phan vi tren thang hop le
-        
+
         # Chon thang co |delta| lon
         noi_bat = hop_le.loc[hop_le["delta_tuyet_doi"].ge(nguong)].copy()
         noi_bat["nguong_delta_tuyet_doi"] = nguong
-        
-        khi_tuong = self.khi_tuong_nhom()
+
+        khi_tuong = self._khi_tuong_nhom(ngay, bang)
         ket_qua = noi_bat.merge(
             khi_tuong,
             on="thang",
@@ -522,19 +610,19 @@ class PhanTich:
         return (
             ket_qua[cot_dau_ra].sort_values(["thang", "bien"]).reset_index(drop=True)
         )
-    
+
     def do_nhay(self) -> pd.DataFrame:
-        """Danh gia do nhay cua ket qua theo bon kic ban.
-        
+        """Danh gia do nhay cua ket qua theo bon kich ban.
+
         Tham so:
             Khong co tham so bo sung ngoai self.
-            Cac nguong thay the duoc lay ttu cai hinh do_nhay.
-            
+            Cac nguong thay the duoc lay tu cau hinh do_nhay.
+
         Tra ve:
             Bang ket qua gom bon kich ban, so thang hop le,
             trung vi delta, thay doi so voi kich ban goc
             va chenh lech tren cac thang hop le chung.
-            
+
         Ngoai le:
             LoiCauHinhError: khi thieu cau hinh do nhay
                 hoac cac nguong thay the khong hop le.
@@ -543,23 +631,23 @@ class PhanTich:
         c = self.c.get("do_nhay")
         if not isinstance(c, dict):
             raise LoiCauHinhError("Thieu phan_tich.do_nhay trong cau_hinh.yaml.")
-        
+
         try:
             gio_moi = c["so_gio_thay_the"]
             yeu_moi = c["phan_vi_gio_yeu_thay_the"]
             manh_moi = c["phan_vi_gio_manh_thay_the"]
         except KeyError as loi:
             raise LoiCauHinhError("Thieu nguong trong phan_tich.do_nhay.") from loi
-        
+
         # Kiem tra nguong thay the
         if any(q is None for q in (gio_moi, yeu_moi, manh_moi)):
             raise LoiCauHinhError("Nguong thay the khong duoc la None.")
-        
+
         gio_moi, yeu_moi, manh_moi = self._nguong_phan_tich(gio_moi, yeu_moi, manh_moi)
-        
+
         # Lay nguong goc
-        gio_goc, yeu_goc, manh_goc = (self._nguong_phan_tich())
-        
+        gio_goc, yeu_goc, manh_goc = self._nguong_phan_tich()
+
         kich_ban = (
             ("goc", gio_goc, yeu_goc, manh_goc),
             ("doi_gio", gio_moi, yeu_goc, manh_goc),
@@ -569,13 +657,18 @@ class PhanTich:
         bang_goc = self.bang_thang()
         goc = bang_goc.loc[bang_goc["ly_do"].eq(""), ["thang", "delta"]]
         delta_goc = (float(goc["delta"].median()) if not goc.empty else float("nan"))
-        
+
         ket_qua = []
         for ten, gio, yeu, manh in kich_ban:
-            bang = self.bang_thang(so_gio_toi_thieu=gio, q_yeu=yeu, q_manh=manh)
-            hop_le = bang.loc[bang["ly_do"].eq(""), ["thang", "delta"]]
-            delta = (float(hop_le["delta"].median()) if not hop_le.empty else float("nan"))
-            
+            if (gio, yeu, manh) == (gio_goc, yeu_goc, manh_goc):
+                hop_le, delta = goc, delta_goc
+            else:
+                bang = self.bang_thang(
+                    so_gio_toi_thieu=gio, q_yeu=yeu, q_manh=manh
+                )
+                hop_le = bang.loc[bang["ly_do"].eq(""), ["thang", "delta"]]
+                delta = float(hop_le["delta"].median())
+
             # Xac dinh cac thang hop le chung
             chung = goc.merge(
                 hop_le,
@@ -584,7 +677,7 @@ class PhanTich:
                 suffixes=("_goc", "_moi"),
                 validate="one_to_one",
             )
-            
+
             # Trung vi chenh lech tren cung mot thang
             chenh_cung_thang = (
                 float(
@@ -592,7 +685,7 @@ class PhanTich:
                 )
                 if not chung.empty else float("nan")
             )
-            
+
             ket_qua.append({
                 "kich_ban": ten,
                 "so_gio_toi_thieu": gio,
@@ -604,10 +697,9 @@ class PhanTich:
                 "so_thang_chung": int(len(chung)),
                 "trung_vi_chenh_delta_cung_thang": chenh_cung_thang,
             })
-            
+
         return pd.DataFrame(ket_qua)
-        
-        
+
     def tra_loi(self) -> dict[str, object]:
         """Tong hop cau tra loi dinh luong cho toan ky nghien cuu.
 
@@ -621,12 +713,14 @@ class PhanTich:
         Ngoai le:
             DuLieuRongError: khi khong co thang nao du dieu kien phan tich.
         """
-        bang = self.bang_thang()
+        gio, thap, cao = self._nguong_phan_tich()
+        ngay = self.ngay_hop_le(gio)
+        bang = self._bang_thang_tu_ngay(ngay, thap, cao)
         hop_le = bang.loc[bang["ly_do"].eq("")]
         if hop_le.empty:
             raise DuLieuRongError("Khong co thang nao du dieu kien phan tich.")
         return {
-            "so_ngay_hop_le": int(len(self.ngay_hop_le())),
+            "so_ngay_hop_le": int(len(ngay)),
             "so_thang": int(len(bang)),
             "so_thang_hop_le": int(len(hop_le)),
             "so_thang_bi_loai": int(len(bang) - len(hop_le)),
