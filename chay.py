@@ -151,11 +151,11 @@ def _chay(cfg, buoc):
     if buoc in ("nap", "lam-sach", "tat-ca"):
         oaq, waqi = _chay_nap(cfg)
         if buoc in ("nap", "tat-ca"):
-            print("[Xong] nap")
+            print("[xong] nap")
         if buoc == "nap":
             return
         thong_ke = _chay_lam_sach(cfg, oaq, waqi)
-        print("[Xong] lam-sach")
+        print("[xong] lam-sach")
         if buoc == "lam-sach":
             return
 
@@ -164,14 +164,14 @@ def _chay(cfg, buoc):
     if buoc in ("phan-tich", "tat-ca"):
         tep_bang = _luu_bang(bang, dd["thu_muc_bang"])
         logging.info("Da ghi %d bang vao %s", len(tep_bang), dd["thu_muc_bang"])
-        print("[Xong] phan-tich")
+        print("[xong] phan-tich")
         if buoc == "phan-tich":
             return
 
     hinh = BieuDo(ngay, cfg).ve_tat_ca(dd["thu_muc_hinh"])
     hinh.extend(ve_bieu_do(bang, cfg))
     logging.info("Da ghi %d hinh vao %s", len(hinh), dd["thu_muc_hinh"])
-    print("[Xong] bieu-do")
+    print("[xong] bieu-do")
     if buoc == "tat-ca":
         du_an = cfg["du_an"]
         bao_cao = {
@@ -187,7 +187,7 @@ def _chay(cfg, buoc):
         tep.parent.mkdir(parents=True, exist_ok=True)
         tep.write_text(json.dumps(bao_cao, ensure_ascii=False, allow_nan=False,
                                   indent=2), encoding="utf-8")
-        print("[Xong] tat-ca")
+        print("[xong] tat-ca")
 
 def main() -> int:
     """Doc tham so va chay giai doan da duoc tich hop.
@@ -241,7 +241,7 @@ def main() -> int:
         print(f"That bai: {loi}", file=sys.stderr)
         return 1
 
-    print(f"[Xong] {args.giai_doan}")
+    print(f"[xong] {args.giai_doan}")
     return 0
 
 
