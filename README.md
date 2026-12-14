@@ -7,6 +7,7 @@
 Trong giai đoạn 2020–2024 tại Hà Nội, khi so sánh các ngày gió yếu và gió mạnh trong cùng tháng–năm theo số liệu WAQI, trung vị nồng độ PM2.5 trung bình ngày tại trạm OpenAQ 7441 chênh lệch bao nhiêu µg/m³ giữa hai nhóm? Những tháng có chênh lệch PM2.5 lớn thường đi kèm với khác biệt như thế nào về nhiệt độ, độ ẩm và áp suất khí quyển giữa hai nhóm ngày này?
 
 Phần mở rộng tập trung phân tích tỷ lệ ngày có nồng độ PM2.5 vượt ngưỡng tham chiếu của WHO, so sánh tỷ lệ này giữa hai nhóm gió yếu và gió mạnh, xác định tần suất và thời gian kéo dài của các đợt ô nhiễm, đồng thời tìm ra những tháng có mức độ ô nhiễm cao. Từ đó, nhóm liên hệ kết quả phân tích với các nghiên cứu khoa học về ảnh hưởng của bụi mịn PM2.5 đến sức khỏe con người.
+
 ## Nguon du lieu
 
 | Nguồn | Phạm vi và dữ liệu sử dụng | Nguồn gốc và điều kiện sử dụng |
@@ -68,8 +69,6 @@ hợp nhất, phân tích, vẽ biểu đồ và tổng hợp kết quả.
 .\.venv\Scripts\python.exe chay.py --giai-doan bieu-do
 ```
 
-Hai giai đoạn `phan-tich` và `bieu-do` yêu cầu có sẵn
-`data/processed/ngay.csv` từ bước làm sạch.
 
 ### 6. Chạy kiểm thử
 
@@ -134,7 +133,7 @@ Kết quả dưới đây được tính từ bảng ngày 2020–2024. Trong t�
 - **Vượt ngưỡng.** Có **1.431/1.468 ngày** đủ quan trắc PM2.5 vượt 15 µg/m³, tương ứng **97,48%**. Ở ngưỡng này, trung bình theo 52 tháng so sánh được, tỷ lệ vượt của nhóm gió yếu cao hơn nhóm gió mạnh **3,95 điểm phần trăm**.
 - **Đợt và tháng đáng chú ý.** Có **107 đợt** vượt ngưỡng ít nhất hai ngày liên tiếp; đợt dài nhất có **122 ngày**. Tháng 12 có **114/114 ngày hợp lệ** vượt ngưỡng và trung vị PM2.5 **64,48 µg/m³**, đứng đầu khi xếp theo tỷ lệ vượt rồi đến trung vị PM2.5.
 
-Tra đáp số chính ở `tom_tat.json`. Sáu bảng của phần mở rộng là `nguong`, `gio_thang`, `gio_tong_hop`, `dot`, `dot_nam` và `xep_hang_thang`. Bốn hình tương ứng là `nguong.png`, `gio.png`, `dot.png` và `thang.png`.
+Tra đáp số chính ở `tom_tat.json`. Sáu bảng của phần mở rộng là `06_ty_le_vuot_nguong_WHO`, `07_vuot_nguong_nhom_gio_thang`, `08_vuot_nguong_nhom_gio`, `09_dot_o_nhiem`, `10_dot_o_nhiem_theo_nam` và `11_xep_hang_thang`. Bốn hình tương ứng là `09_ty_le_vuot_nguong_WHO.png`, `10_vuot_nguong_nhom_gio.png`, `11_do_dai_dot_o_nhiem.png` và `12_trung_vi_pm25_theo_thang.png`.
 
 ## Moi truong
 
