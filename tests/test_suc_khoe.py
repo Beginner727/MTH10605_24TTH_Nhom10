@@ -1,12 +1,19 @@
 """Chay thu cach tinh ty le ngay vuot nguong pm2.5 va xac dinh cac dot vuot nguong"""
 
 
+import sys
+from pathlib import Path
 import pandas as pd
 import pytest
-from src.pm25.cau_hinh import CauHinh
-from src.pm25.phan_tich import PhanTich
-from src.pm25.phan_tich_suc_khoe import PhanTichSucKhoe
-from src.pm25.lop_co_so import DuLieuRongError, LoiCauHinhError
+
+THU_MUC_SRC = Path(__file__).resolve().parents[1] / "src"
+if str(THU_MUC_SRC) not in sys.path:
+    sys.path.insert(0, str(THU_MUC_SRC))
+
+from pm25.cau_hinh import CauHinh 
+from pm25.lop_co_so import DuLieuRongError, LoiCauHinhError  
+from pm25.phan_tich import PhanTich  
+from pm25.phan_tich_suc_khoe import PhanTichSucKhoe  
 
 
 def tao(pm, gio=None, so_gio=None):
