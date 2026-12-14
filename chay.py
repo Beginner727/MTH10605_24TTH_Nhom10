@@ -108,8 +108,16 @@ def _luu_bang(bang, thu_muc):
     folder = Path(thu_muc)
     folder.mkdir(parents=True, exist_ok=True)
     tep_bang = []
-    for ten, df in bang.items():
-        tep = folder / f"{ten}.csv"
+    ten_bang = {
+        "nguong": "ty_le_vuot_nguong_WHO",
+        "gio_thang": "vuot_nguong_nhom_gio_thang",
+        "gio_tong_hop": "vuot_nguong_nhom_gio",
+        "dot": "dot_o_nhiem",
+        "dot_nam": "dot_o_nhiem_theo_nam",
+    }
+    for stt, (ten, df) in enumerate(bang.items(), start=1):
+        ten_file = ten_bang.get(ten, ten)
+        tep = folder / f"{stt:02d}_{ten_file}.csv"
         df.to_csv(tep, index=False, encoding="utf-8-sig")
         tep_bang.append(tep.as_posix())
     return tep_bang
