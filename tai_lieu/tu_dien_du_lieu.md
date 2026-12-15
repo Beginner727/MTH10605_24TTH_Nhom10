@@ -1,7 +1,7 @@
 # Từ điển dữ liệu — Dự án Phân tích PM2.5 và Tốc độ gió tại Hà Nội (2020–2024)
 
 ## 1. Bảng OpenAQ sau làm phẳng và làm sạch (`data/interim/openaq_gio_sach.csv`)
-Nguồn gốc: REST API OpenAQ v3, trạm `7441` (*US Diplomatic Post: Hanoi*, cảm biến `21632`), giấy phép `US Public Domain`. Tổng số dòng thô: `39.906`; sau làm sạch: `35.513`.
+Nguồn gốc: REST API OpenAQ v3, trạm `7441` (*US Diplomatic Post: Hanoi*, cảm biến `21632`), giấy phép `US Public Domain`.Dữ liệu còn được phân phối qua Google Drive kèm SHA-256. Tổng số dòng thô: `39.906`; sau làm sạch: `35.513`.
 
 | Tên cột | Kiểu dữ liệu | Đơn vị | Miền giá trị thực tế | Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
@@ -32,13 +32,13 @@ Nguồn gốc: Bộ dữ liệu WAQI COVID-19 Air Quality (`Country = VN`, `City
 > **Lưu ý về sự khác biệt đơn vị PM2.5 giữa hai nguồn**: Biến `Specie == "pm25"` có sẵn trong WAQI (`11.00` – `242.00`) là **chỉ số US AQI quy đổi**, không phải nồng độ khối lượng `µg/m³`. Vì vậy dự án chỉ trích xuất 5 biến khí tượng từ WAQI và lấy nồng độ PM2.5 thực tế theo giờ (`µg/m³`) từ OpenAQ.
 
 ## 3. Bảng ngày UTC bàn giao cho Phân tích và Dự báo (`data/processed/ngay.csv`)
-Số dòng: `1.827` dòng (đủ 100% chuỗi ngày lịch liên tục từ `2020-01-01` đến `2024-12-31`, giữ nguyên `NaN` ở ngày khuyết để đo độ phủ mẫu và bảo toàn khoảng cách lịch khi tạo nhãn dự báo `t+1, t+2, t+3`).
+Số dòng: 1.827 dòng (đủ 100% chuỗi ngày lịch liên tục từ 2020-01-01 đến 2024-12-31, giữ nguyên NaN ở ngày khuyết để đo độ phủ mẫu và bảo toàn tính liên tục khi xác định các đợt vượt ngưỡng WHO).
 
 | Tên cột | Kiểu dữ liệu | Đơn vị | Miền giá trị thực tế (`2020–2024`) | Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
 | `ngay` | `string` (`YYYY-MM-DD`) | Ngày UTC | `2020-01-01` – `2024-12-31` | Khóa ngày lịch duy nhất (`1.827` ngày). |
 | `pm25_trung_binh` | `float64` | `µg/m³` | `1.00` – `202.33` (`NaN` ở `226` ngày mất tín hiệu cả ngày) | Trung bình cộng các giờ PM2.5 hợp lệ trong ngày UTC. |
-| `so_gio_hop_le` | `int64` | Giờ/ngày | `0` – `24` (`1.466` ngày đạt `>= 18` giờ; `1.449` ngày đạt `>= 18` giờ và có gió) | Số khung giờ PM2.5 hợp lệ trong ngày UTC. |
+| `so_gio_hop_le` | `int64` | Giờ/ngày | `0` – `24` (`1.468` ngày đạt `>= 18` giờ; `1.449` ngày đạt `>= 18` giờ và có gió) | Số khung giờ PM2.5 hợp lệ trong ngày UTC. |
 | `dew` | `float64` | `°C` | `-3.00` – `28.50` (`NaN` ở `21` ngày) | Nhiệt độ điểm sương trung vị ngày tại Hà Nội. |
 | `humidity` | `float64` | `%` | `29.00` – `100.00` (`NaN` ở `20` ngày) | Độ ẩm tương đối trung vị ngày tại Hà Nội. |
 | `pressure` | `float64` | `hPa` | `993.50` – `1031.00` (`NaN` ở `20` ngày) | Áp suất khí quyển trung vị ngày tại Hà Nội. |
