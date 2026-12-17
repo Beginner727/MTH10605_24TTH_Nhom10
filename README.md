@@ -110,7 +110,7 @@ hợp nhất, phân tích, vẽ biểu đồ và tổng hợp kết quả.
 | `BoLamSach` | `lam_sach.py` | Chuẩn hóa và lọc dữ liệu theo quy tắc của từng nguồn. |
 | `BoHopNhatDuLieu` | `lam_sach.py` | Ghép hai nguồn theo ngày UTC và ghi các bảng giờ, ngày. |
 | `PhanTich` | `phan_tich.py` | Phân nhóm gió, tính chênh lệch PM2.5 và đối chiếu khí tượng giữa hai nhóm. |
-| `BieuDo` | `bieu_do.py` | Vẽ tám biểu đồ cho phân tích chính và kiểm tra độ nhạy. |
+| `BieuDo` | `bieu_do.py` | Vẽ sáu biểu đồ cho phân tích chính và kiểm tra độ nhạy. |
 | `PhanTichSucKhoe` | `phan_tich_suc_khoe.py` | Nhận một đối tượng `PhanTich` qua hàm khởi tạo và dùng dữ liệu ngày để tổng hợp mức vượt ngưỡng. |
 | `LoiPM25Error` và các lớp con `LoiCauHinhError`, `LoiNapDuLieuError`, `ThieuCotError`, `DuLieuRongError`, `CotToanThieuError` | `lop_co_so.py` | Biểu diễn các lỗi cấu hình, nạp dữ liệu, thiếu cột hoặc thiếu quan trắc để tính toán. |
 

@@ -74,7 +74,7 @@ def test_ve_bieu_do_tao_du_tep(
     thu_muc = tmp_path / "hinh"
     ket_qua = ve_bieu_do(du_lieu_mau, thu_muc)
     assert isinstance(ket_qua, list)
-    assert len(ket_qua) == 8
+    assert len(ket_qua) == 6
     assert {tep.name for tep in ket_qua} == {
         "01_do_phu_du_lieu.png",
         "02_pm25_hai_nhom_gio.png",
@@ -82,8 +82,6 @@ def test_ve_bieu_do_tao_du_tep(
         "04_phan_bo_delta.png",
         "05_khi_tuong_thang_lon.png",
         "06_do_nhay.png",
-        "07_tuong_quan_gio_pm25.png",
-        "08_delta_theo_thang_trong_nam.png"
     }
     for tep in ket_qua:
         assert isinstance(tep, Path)
@@ -121,7 +119,7 @@ def test_ve_tat_ca_khong_co_thang_hop_le(
     bd = BieuDo(df, cau_hinh_mau)
     assert bd.bang["delta"].isna().all()
     ket_qua = bd.ve_tat_ca(tmp_path)
-    assert len(ket_qua) == 8
+    assert len(ket_qua) == 6
     
     assert all(
         tep.exists() and tep.stat().st_size > 0
@@ -260,67 +258,6 @@ def test_ve_phan_bo_delta_luon_co_nhan_va_chu_giai(
     assert ax.get_ylabel() == "Frequency (months)"
     assert ax.get_legend() is not None
     assert "Zero difference" in ax.get_legend_handles_labels()[1]
-    
-    
-# Giai doan ve tuong quan va quy luat delta theo thang trong nam.
-def test_ve_tuong_quan_gio_pm25_tao_tep_png(
-    du_lieu_mau: pd.DataFrame,
-    cau_hinh_mau: CauHinh,
-    tmp_path: Path,
-) -> None:
-    """Kiem tra tao bieu do tuong quan gio va PM2.5."""
-    bd = BieuDo(du_lieu_mau, cau_hinh_mau)
-    tep = bd.ve_tuong_quan_gio_pm25(tmp_path)
-    assert isinstance(tep, Path)
-    assert tep.name == "07_tuong_quan_gio_pm25.png"
-    assert tep.parent == tmp_path
-    assert tep.is_file()
-    assert tep.stat().st_size > 0
-    
-    
-def test_ve_delta_theo_thang_trong_nam_tao_tep_png(
-    du_lieu_mau: pd.DataFrame,
-    cau_hinh_mau: CauHinh,
-    tmp_path: Path,
-) -> None:
-    """Kiem tra tao bieu do delta theo thang trong nam."""
-    bd = BieuDo(du_lieu_mau, cau_hinh_mau)
-    tep = bd.ve_delta_theo_thang_trong_nam(tmp_path)
-    assert isinstance(tep, Path)
-    assert tep.name == "08_delta_theo_thang_trong_nam.png"
-    assert tep.parent == tmp_path
-    assert tep.is_file()
-    assert tep.stat().st_size > 0
-    
-    
-# Ca bien cua bieu do tuong quan: gio khong doi va khong co ngay hop le.
-def test_ve_tuong_quan_gio_pm25_gio_khong_doi(
-    du_lieu_mau: pd.DataFrame,
-    cau_hinh_mau: CauHinh,
-    tmp_path: Path,
-) -> None:
-    """Kiem tra ve tuong quan khi toc do gio khong doi."""
-    df = du_lieu_mau.copy()
-    df["wind_speed"] = 2.0
-    bd = BieuDo(df, cau_hinh_mau)
-    tep = bd.ve_tuong_quan_gio_pm25(tmp_path)
-    assert tep.is_file()
-    assert tep.stat().st_size > 0
-    
-    
-def test_ve_tuong_quan_gio_pm25_khong_co_ngay_hop_le(
-    du_lieu_mau: pd.DataFrame,
-    cau_hinh_mau: CauHinh,
-    tmp_path: Path,
-) -> None:
-    """Kiem tra ve tuong quan khi khong co ngay hop le."""
-    df = du_lieu_mau.copy()
-    df["so_gio_hop_le"] = 0
-    bd = BieuDo(df, cau_hinh_mau)
-    assert bd.pt.ngay_hop_le().empty
-    tep = bd.ve_tuong_quan_gio_pm25(tmp_path)
-    assert tep.is_file()
-    assert tep.stat().st_size > 0
     
     
 # Kiem tra noi dung do nhay: gia tri cot cua ba subplot va nhan N/A.
