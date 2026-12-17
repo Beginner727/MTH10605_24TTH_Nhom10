@@ -64,7 +64,7 @@ def ve_bieu_do(bang: dict[str, pd.DataFrame], cfg: CauHinh) -> list[Path]:
     cot = ax.bar(nhan, tong["ty_le_pct"], width = 0.58, color = "steelblue", label = "All valid days")
     ax.bar_label(cot, fmt = "%.1f%%", padding = 4)
     ax.set_ylim(0,115)
-    luu(ax, "09_ty_le_vuot_nguong_WHO.png")
+    luu(ax, "07_ty_le_vuot_nguong_WHO.png")
 
     gio = bang["gio_tong_hop"]
     x = np.arange(len(gio))
@@ -80,7 +80,7 @@ def ve_bieu_do(bang: dict[str, pd.DataFrame], cfg: CauHinh) -> list[Path]:
         ax.bar_label(thanh, fmt = "%.1f", padding = 3)
     ax.set_xticks(x, [f"{n:g}" for n in gio["nguong"]])
     ax.set_ylim(0, 115)
-    luu(ax, "10_vuot_nguong_nhom_gio.png")
+    luu(ax, "08_vuot_nguong_nhom_gio.png")
 
     dot = bang["dot"]
     ax = tao(f"Consecutive days above {moc:g} µg/m³",
@@ -93,7 +93,7 @@ def ve_bieu_do(bang: dict[str, pd.DataFrame], cfg: CauHinh) -> list[Path]:
     ax.set_ylim(bottom = 0)
     if len(dot):
         ax.set_ylim(0, dot["so_ngay"].max() * 1.22)
-    luu(ax, "11_do_dai_dot_o_nhiem.png")
+    luu(ax, "09_do_dai_dot_o_nhiem.png")
 
     thang = bang["xep_hang_thang"].sort_values("thang")
     ax = tao(
@@ -106,5 +106,5 @@ def ve_bieu_do(bang: dict[str, pd.DataFrame], cfg: CauHinh) -> list[Path]:
     ax.axhline(moc, ls="--", color="darkorange", label=f"Daily reference ({moc:g} µg/m³)")
     ax.set_xticks(range(1, 13), "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())
     ax.set_ylim(0, max(moc, thang["trung_vi_pm"].max()) * 1.35)
-    luu(ax, "12_trung_vi_pm25_theo_thang.png")
+    luu(ax, "10_trung_vi_pm25_theo_thang.png")
     return files
