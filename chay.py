@@ -181,6 +181,8 @@ def _chay(cfg, buoc):
     logging.info("Da ghi %d hinh vao %s", len(hinh), dd["thu_muc_hinh"])
     print("[xong] bieu-do")
     if buoc == "tat-ca":
+        _chay_mo_phong_RF(cfg)
+        print("[xong] mo-phong-RF")
         du_an = cfg["du_an"]
         bao_cao = {
             "nhom": du_an["nhom"], "thanh_vien": du_an["thanh_vien"],
@@ -196,7 +198,26 @@ def _chay(cfg, buoc):
         tep.write_text(json.dumps(bao_cao, ensure_ascii=False, allow_nan=False,
                                   indent=2), encoding="utf-8")
         print("[xong] tat-ca")
+        
+def _chay_mo_phong_RF(cfg: CauHinh) -> None:
+    """Chay mo phong Random Forest KB0-KB5 va luu ket qua."""
+    try:
+        from pm25.mo_phong_RF import chay_mo_phong_RF
+    except ModuleNotFoundError as loi:
+        if loi.name not in {"sklearn", "joblib"}:
+            raise
+        raise LoiPM25Error(
+            "Thieu thu vien mo phong. Cai thu vien trong requirements.txt."
+        ) from loi
 
+    ket_qua = chay_mo_phong_RF(cfg)
+
+    logging.info(
+        "Mo phong RF: %d ngay huan luyen, %d ngay kiem dinh.",
+        ket_qua["so_ngay_hl"],
+        ket_qua["so_ngay_kd"]
+    )
+    
 def main() -> int:
     """Doc tham so va chay giai doan da duoc tich hop.
 
@@ -212,12 +233,20 @@ def main() -> int:
     )
 
     chon.add_argument("--tai-du-lieu", action="store_true")
+    chon.add_argument(
+        "--mo-phong-RF",
+        action="store_true",
+        help="Mo phong nong do PM2.5 theo cac kich ban KB0-KB5 tu bang ngay.",
+    )
     parser.add_argument("--cau-hinh", default="cau_hinh.yaml")
     args = parser.parse_args()
     if args.tai_du_lieu:
         args.giai_doan = "tai-du-lieu"
+    elif args.mo_phong_RF:
+        args.giai_doan = "mo-phong-RF"
     cac_giai_doan = {
         "tai-du-lieu": _chay_tai_du_lieu,
+        "mo-phong-RF": _chay_mo_phong_RF,
         "nap": _chay_nap,
         "lam-sach": _chay_lam_sach,
     }
