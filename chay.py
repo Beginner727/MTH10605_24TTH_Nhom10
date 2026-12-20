@@ -181,14 +181,23 @@ def _chay(cfg, buoc):
     logging.info("Da ghi %d hinh vao %s", len(hinh), dd["thu_muc_hinh"])
     print("[xong] bieu-do")
     if buoc == "tat-ca":
-        _chay_mo_phong_RF(cfg)
+        rf = _chay_mo_phong_rf(cfg)
+        ket_qua = _ket_qua_chinh(pt, bang, cfg["suc_khoe"]["nguong_chinh"])
+        ket_qua.update(_tom_tat_rf(rf))
+        mac_dinh = Path(dd["thu_muc_ket_qua"]) / "doi_chieu_mo_phong"
+        thu_muc_rf = Path(dd.get("thu_muc_mo_phong_rf", mac_dinh))
+        for ten in (
+            "tuong_quan_pearson.csv", "so_sanh_mo_phong.csv",
+            "kiem_chung_chuoi_thoi_gian.csv", "mo_phong_theo_ngay.csv",
+        ):
+            tep_bang.append((thu_muc_rf / ten).as_posix())
         print("[xong] mo-phong-RF")
         du_an = cfg["du_an"]
         bao_cao = {
             "nhom": du_an["nhom"], "thanh_vien": du_an["thanh_vien"],
             "cau_hoi": du_an["cau_hoi"], "nguon_du_lieu": du_an["nguon_du_lieu"],
             **thong_ke,
-            "ket_qua": _ket_qua_chinh(pt, bang, cfg["suc_khoe"]["nguong_chinh"]),
+            "ket_qua": ket_qua,
             "hinh": [tep.as_posix() for tep in hinh], "bang": tep_bang,
             "seed": cfg.seed, "phien_ban_python": 	sys.version.split()[0],
             "thoi_gian_chay_giay": round(time.monotonic() - bat_dau, 3),
@@ -199,7 +208,30 @@ def _chay(cfg, buoc):
                                   indent=2), encoding="utf-8")
         print("[xong] tat-ca")
         
-def _chay_mo_phong_RF(cfg: CauHinh) -> None:
+def _tom_tat_rf(rf: dict) -> dict[str, str | int | float]:
+    """Lay chi so cua kich ban da chon bang kiem chung cheo tren tap huan luyen."""
+    chon = rf["kich_ban_chon"]
+    cv = rf["bang_cv"].set_index("kich_ban")
+    bang = rf["bang_ket_qua"].set_index("kich_ban")
+    moc = float(bang.at["KB0", "rmse_kd"])
+    rmse = float(bang.at[chon, "rmse_kd"])
+    tom_tat = {
+        "kich_ban_rf": str(chon),
+        "nam_kiem_dinh": int(rf["nam_kiem_dinh"]),
+        "so_ngay_huan_luyen": int(rf["so_ngay_hl"]),
+        "so_ngay_kiem_dinh": int(rf["so_ngay_kd"]),
+        "rmse_cv": round(float(cv.at[chon, "rmse_cv"]), 3),
+        "rmse_kb0": round(moc, 3),
+        "rmse_kiem_dinh": round(rmse, 3),
+        "mape_kiem_dinh": round(float(bang.at[chon, "mape_kd"]), 3),
+    }
+    # Khong the tinh ty le giam neu sai so cua moc co so bang 0.
+    if moc > 0:
+        tom_tat["muc_giam_rmse_pct"] = round(100 * (moc - rmse) / moc, 1)
+    return tom_tat
+
+
+def _chay_mo_phong_rf(cfg: CauHinh) -> dict:
     """Chay mo phong Random Forest KB0-KB5 va luu ket qua."""
     try:
         from pm25.mo_phong_RF import chay_mo_phong_RF
@@ -217,6 +249,7 @@ def _chay_mo_phong_RF(cfg: CauHinh) -> None:
         ket_qua["so_ngay_hl"],
         ket_qua["so_ngay_kd"]
     )
+    return ket_qua
     
 def main() -> int:
     """Doc tham so va chay giai doan da duoc tich hop.
@@ -246,7 +279,7 @@ def main() -> int:
         args.giai_doan = "mo-phong-RF"
     cac_giai_doan = {
         "tai-du-lieu": _chay_tai_du_lieu,
-        "mo-phong-RF": _chay_mo_phong_RF,
+        "mo-phong-RF": _chay_mo_phong_rf,
         "nap": _chay_nap,
         "lam-sach": _chay_lam_sach,
     }
