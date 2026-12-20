@@ -30,6 +30,7 @@ duong_dan:
   tep_gio_hop_nhat: "data/processed/gio_hop_nhat.csv"
   tep_ngay_sach: "data/processed/ngay.csv"
   thu_muc_ket_qua: "ket_qua"
+  thu_muc_mo_phong_rf: "ket_qua/doi_chieu_mo_phong"
   thu_muc_hinh: "ket_qua/hinh"
   thu_muc_bang: "ket_qua/bang"
   tom_tat: "ket_qua/tom_tat.json"
