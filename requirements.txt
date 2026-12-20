@@ -30,3 +30,7 @@ tzdata==2026.6
 urllib3==2.8.0
 ipykernel==7.4.0
 ipython==9.19.1
+scikit-learn==1.8.0
+joblib==1.5.3
+scipy==1.18.1
+threadpoolctl==3.8.0
