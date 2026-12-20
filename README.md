@@ -120,7 +120,7 @@ Bốn bảng đầu ra nằm trong `ket_qua/doi_chieu_mo_phong/`:
 | `src/pm25/` | Mã nạp, làm sạch, ghép, phân tích và vẽ biểu đồ. Phân tích sức khỏe nằm trong `phan_tich_suc_khoe.py` và `bieu_do_suc_khoe.py`. Mô phỏng bằng Random Forest nằm trong `mo_phong_RF.py`. |
 | `notebooks/1.0-khao-sat-ban-dau.ipynb`, `notebooks/2.0-mo-phong-pm25.ipynb` | Khảo sát dữ liệu đầu vào và mô phỏng nồng độ PM2.5 bằng Random Forest từ năm biến khí tượng (`KB0–KB5`). |
 | `tests/`, `tests/du_lieu_mau/` | Kiểm thử tự động và tệp mẫu để kiểm tra bằng đáp số biết trước. |
-| `ket_qua/bang/`, `ket_qua/hinh/`, `ket_qua/doi_chieu_mo_phong/` | Bảng CSV phân tích (11 bảng), biểu đồ PNG (12 hình) và 4 bảng CSV mô phỏng Random Forest. Kết quả định lượng chính ở `ket_qua/tom_tat.json`, nhật ký dòng lệnh ở `ket_qua/nhat_ky.log`. |
+| `ket_qua/bang/`, `ket_qua/hinh/`, `ket_qua/doi_chieu_mo_phong/` | Bảng CSV phân tích (11 bảng), biểu đồ PNG (10 hình) và 4 bảng CSV mô phỏng Random Forest. Kết quả định lượng chính ở `ket_qua/tom_tat.json`, nhật ký dòng lệnh ở `ket_qua/nhat_ky.log`. |
 | `tai_lieu/`, `PHAN_CONG.md` | Từ điển dữ liệu, vị trí báo cáo, slide và bảng phân công. |
 
 ## Danh sach lop
@@ -134,7 +134,7 @@ Bốn bảng đầu ra nằm trong `ket_qua/doi_chieu_mo_phong/`:
 | `BoLamSach` | `lam_sach.py` | Chuẩn hóa và lọc dữ liệu theo quy tắc của từng nguồn. |
 | `BoHopNhatDuLieu` | `lam_sach.py` | Ghép hai nguồn theo ngày UTC và ghi các bảng giờ, ngày. |
 | `PhanTich` | `phan_tich.py` | Phân nhóm gió, tính chênh lệch PM2.5 và đối chiếu khí tượng giữa hai nhóm. |
-| `BieuDo` | `bieu_do.py` | Vẽ tám biểu đồ cho phân tích chính và kiểm tra độ nhạy. |
+| `BieuDo` | `bieu_do.py` | Vẽ sáu biểu đồ cho phân tích chính và kiểm tra độ nhạy. |
 | `PhanTichSucKhoe` | `phan_tich_suc_khoe.py` | Nhận một đối tượng `PhanTich` qua hàm khởi tạo và dùng dữ liệu ngày để tổng hợp mức vượt ngưỡng. |
 | `LoiPM25Error` và các lớp con `LoiCauHinhError`, `LoiNapDuLieuError`, `ThieuCotError`, `DuLieuRongError`, `CotToanThieuError` | `lop_co_so.py` | Biểu diễn các lỗi cấu hình, nạp dữ liệu, thiếu cột hoặc thiếu quan trắc để tính toán. |
 
@@ -158,7 +158,7 @@ Kết quả dưới đây được tính từ bảng ngày 2020–2024. Trong t�
 - **Đợt và tháng đáng chú ý.** Có **107 đợt** vượt ngưỡng ít nhất hai ngày liên tiếp; đợt dài nhất có **122 ngày**. Tháng 12 có **114/114 ngày hợp lệ** vượt ngưỡng và trung vị PM2.5 **64,48 µg/m³**, đứng đầu khi xếp theo tỷ lệ vượt rồi đến trung vị PM2.5.
 - **Mô phỏng Random Forest (phần mở rộng).** `KB5` được chọn qua kiểm chứng chéo 4 lượt trên tập huấn luyện 2020–2023 (`RMSE CV = 18,166 µg/m³`). Trên 300 ngày kiểm định năm 2024, `KB5` đạt `RMSE = 16,294 µg/m³` và `MAPE = 25,620%` (giảm `22,2%` RMSE so với mốc cơ sở `KB0`: `20,939 µg/m³`). Sai số tập trung ở nhóm 89 ngày nồng độ cao `>= 50 µg/m³` (`RMSE = 25,81 µg/m³`, phần dư TB `-16,33 µg/m³`) so với nhóm 211 ngày `< 50 µg/m³` (`RMSE = 9,82 µg/m³`). Xem chi tiết tại `ket_qua/doi_chieu_mo_phong/` và [notebook mô phỏng](notebooks/2.0-mo-phong-pm25.ipynb).
 
-Tra đáp số chính ở `tom_tat.json`. Sáu bảng của phần mở rộng là `06_ty_le_vuot_nguong_WHO`, `07_vuot_nguong_nhom_gio_thang`, `08_vuot_nguong_nhom_gio`, `09_dot_o_nhiem`, `10_dot_o_nhiem_theo_nam` và `11_xep_hang_thang`. Bốn hình tương ứng là `09_ty_le_vuot_nguong_WHO.png`, `10_vuot_nguong_nhom_gio.png`, `11_do_dai_dot_o_nhiem.png` và `12_trung_vi_pm25_theo_thang.png`.
+Tra đáp số chính ở `tom_tat.json`. Sáu bảng của phần mở rộng là `06_ty_le_vuot_nguong_WHO`, `07_vuot_nguong_nhom_gio_thang`, `08_vuot_nguong_nhom_gio`, `09_dot_o_nhiem`, `10_dot_o_nhiem_theo_nam` và `11_xep_hang_thang`. Bốn hình tương ứng là `07_ty_le_vuot_nguong_WHO.png`, `08_vuot_nguong_nhom_gio.png`, `09_do_dai_dot_o_nhiem.png` và `10_trung_vi_pm25_theo_thang.png`.
 
 ## Moi truong
 

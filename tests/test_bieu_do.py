@@ -58,7 +58,7 @@ def du_lieu_mau() -> pd.DataFrame:
     return pd.read_csv(duong_dan, parse_dates=["ngay"])
     
 
-# Giai doan xuat hinh: ham ve_bieu_do tao du tam tep PNG trong thu muc chi dinh.
+# Giai doan xuat hinh: ham ve_bieu_do tao du sau tep PNG trong thu muc chi dinh.
 def test_ve_bieu_do_tao_du_tep(
     du_lieu_mau: pd.DataFrame,
     cau_hinh_mau: CauHinh,
