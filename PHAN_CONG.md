@@ -5,12 +5,11 @@
 
 ## 1. Phân công theo thành viên
 
-| Thành viên | MSSV | Tài khoản GitHub | Phụ trách |
-|---|---|---|---|
-| SV1 — Trần Tấn Đạt | 24110141 | dathcmus24-rgb | Thu thập, khảo sát, nạp, làm sạch và hợp nhất dữ liệu; kiểm thử dữ liệu, từ điển dữ liệu |
-| SV2 — Nguyễn Duy Khánh | 24110183 | Beginner727 | Phân tích thống kê chính PM2.5 và gió, đối chiếu khí tượng, độ nhạy, biểu đồ và kiểm thử |
-| SV3 — Nguyễn Quốc Đạt | 24110137 | qdat3108 | Phân tích mở rộng theo ngưỡng WHO, đợt ô nhiễm, xếp hạng tháng; mô phỏng Random Forest; tích hợp chạy và kiểm thử |
-
+| Thành viên | MSSV | Phụ trách | Số commit |
+|---|---|---|---:|
+| SV1 — Trần Tấn Đạt | 24110141 | Thu thập, khảo sát, nạp, làm sạch và hợp nhất dữ liệu; kiểm thử dữ liệu, từ điển dữ liệu | 13 |
+| SV2 — Nguyễn Duy Khánh | 24110183 | Phân tích thống kê chính PM2.5 và gió, đối chiếu khí tượng, độ nhạy, biểu đồ và kiểm thử | 22 |
+| SV3 — Nguyễn Quốc Đạt | 24110137 | Phân tích mở rộng theo ngưỡng WHO, đợt ô nhiễm, xếp hạng tháng; mô phỏng Random Forest; tích hợp chạy và kiểm thử | 41 |
 ### SV1 — Dữ liệu đầu vào và tiền xử lý
 
 - Xây dựng lớp cơ sở, ngoại lệ, đọc cấu hình, nạp JSON OpenAQ và CSV WAQI; kiểm tra dữ liệu đầu vào và tải dữ liệu.
